@@ -22,7 +22,11 @@ func (a api) marcarAvisosLidos(c *gin.Context) {
 
 // chavePush entrega a chave pública VAPID; vazia quando o envio está desligado.
 func (a api) chavePush(c *gin.Context) {
-	cfg := notificacao.DoAmbiente()
+	cfg, err := notificacao.Carregar(c.Request.Context(), a.db)
+	if err != nil {
+		falha(c, err)
+		return
+	}
 	if !cfg.Ativa() {
 		c.JSON(http.StatusOK, gin.H{"chave": ""})
 		return

@@ -54,13 +54,13 @@ export function Cancelados({ requisitar }: { requisitar: Requisitar }) {
   const valorPerdido = lista.reduce((total, c) => total + c.precoCentavos, 0);
 
   return (
-    <section className="cancelados">
-      <div className="titulo">
+    <section className="cancelados" id="cancelados">
+      <div className="dash-cabecalho">
         <div>
-          <h1>Cancelados</h1>
-          <p>Veja quem desistiu do horário, quando e por quê.</p>
+          <p className="dash-etiqueta">CANCELAMENTOS</p>
+          <h2>Quem desistiu do horário</h2>
         </div>
-        <select aria-label="Período" value={periodo} onChange={(e) => { setDados(null); setPeriodo(e.target.value); }}>
+        <select aria-label="Período dos cancelamentos" value={periodo} onChange={(e) => { setDados(null); setPeriodo(e.target.value); }}>
           <option value="7dias">Últimos 7 dias</option>
           <option value="30dias">Últimos 30 dias</option>
           <option value="90dias">Últimos 90 dias</option>
@@ -70,7 +70,7 @@ export function Cancelados({ requisitar }: { requisitar: Requisitar }) {
       <div className="dash-cartoes cancelados-resumo">
         <article><span>Cancelamentos</span><strong>{dados ? lista.length : "—"}</strong></article>
         <article><span>Cancelados pelo cliente</span><strong>{dados ? pelosClientes.length : "—"}</strong></article>
-        <article><span>Valor que deixou de entrar</span><strong>{dados ? reais(valorPerdido) : "—"}</strong></article>
+        <article className="cancelados-valor"><span>Valor que deixou de entrar</span><strong>{dados ? reais(valorPerdido) : "—"}</strong></article>
       </div>
 
       {dados && dados.clientes.length > 0 && (
@@ -107,21 +107,21 @@ export function Cancelados({ requisitar }: { requisitar: Requisitar }) {
           </div>
         ) : (
           <div className="rolagem">
-            <table>
+            <table className="tabela-cartoes">
               <thead>
                 <tr><th>Cliente</th><th>Horário marcado</th><th>Serviço e veículo</th><th>Quem cancelou</th><th>Motivo</th></tr>
               </thead>
               <tbody>
                 {lista.map((c) => (
                   <tr key={c.id}>
-                    <td><strong>{c.cliente}</strong><br /><small className="suave-admin">{c.email}</small></td>
-                    <td className="horario">{dataBr(c.data)}<br /><small className="suave-admin">{c.inicio}–{c.fim}</small></td>
-                    <td>{c.servico} · {reais(c.precoCentavos)}<br /><small className="suave-admin">{c.veiculo}{c.placa ? ` · ${c.placa}` : ""}</small></td>
-                    <td>
+                    <td data-rotulo="Cliente"><strong>{c.cliente}</strong><br /><small className="suave-admin">{c.email}</small></td>
+                    <td className="horario" data-rotulo="Horário">{dataBr(c.data)}<br /><small className="suave-admin">{c.inicio}–{c.fim}</small></td>
+                    <td data-rotulo="Serviço">{c.servico} · {reais(c.precoCentavos)}<br /><small className="suave-admin">{c.veiculo}{c.placa ? ` · ${c.placa}` : ""}</small></td>
+                    <td data-rotulo="Cancelou">
                       <span className={"quem-cancelou quem-" + c.canceladoPor}>{c.canceladoPor === "cliente" ? "Cliente" : "Lava-jato"}</span>
                       {c.canceladoEm && <><br /><small className="suave-admin">{momentoBr(c.canceladoEm)}</small></>}
                     </td>
-                    <td className="motivo">{c.motivo || <span className="suave-admin">Não informado</span>}</td>
+                    <td className="motivo" data-rotulo="Motivo">{c.motivo || <span className="suave-admin">Não informado</span>}</td>
                   </tr>
                 ))}
               </tbody>

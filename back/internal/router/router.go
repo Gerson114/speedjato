@@ -39,7 +39,7 @@ func Novo(ctx context.Context, db *sql.DB) (*gin.Engine, error) {
 		}
 	}()
 	go acompanharFila(ctx, db)
-	go notificacao.Acompanhar(ctx, db, notificacao.DoAmbiente())
+	go notificacao.Acompanhar(ctx, db)
 	r := gin.New()
 	var proxies []string
 	for value := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {

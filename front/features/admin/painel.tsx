@@ -310,13 +310,14 @@ function Agenda({ requisitar, historico = false }: { requisitar: Requisitar; his
 const abas = [
   { id: "agenda", rotulo: "Agenda do dia", icone: "agenda" },
   { id: "historico", rotulo: "Histórico", icone: "historico" },
-  { id: "cancelados", rotulo: "Cancelados", icone: "cancelado" },
   { id: "visao", rotulo: "Visão geral", icone: "visao" },
   { id: "servicos", rotulo: "Serviços", icone: "servicos" },
   { id: "config", rotulo: "Funcionamento", icone: "config" },
   { id: "estoque", rotulo: "Estoque", icone: "estoque" },
 ] as const;
 function secaoAtual() {
+  // Cancelados agora fica dentro da visão geral; links antigos continuam funcionando.
+  if (window.location.hash === "#cancelados") return "visao";
   return abas.find(({ id }) => "#" + id === window.location.hash)?.id ?? "agenda";
 }
 
@@ -379,11 +380,11 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
             <span>Administração</span>
           </div>
           <div className="barra-acoes">
-          <AlertaNovos requisitar={requisitar} verAgenda={() => { window.location.hash = "agenda"; setAba("agenda"); }} />
-          <button className="sair" onClick={sair}>
-            <Icone nome="sair" />
-            Sair
-          </button>
+            <AlertaNovos requisitar={requisitar} verAgenda={() => { window.location.hash = "agenda"; setAba("agenda"); }} />
+            <button className="sair" onClick={sair} aria-label="Sair">
+              <Icone nome="sair" />
+              <span className="sair-texto">Sair</span>
+            </button>
           </div>
         </div>
       </header>
@@ -413,8 +414,12 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
         )}
         {aba === "agenda" && <Agenda requisitar={requisitar} />}
         {aba === "historico" && <Agenda historico requisitar={requisitar} />}
-        {aba === "cancelados" && <Cancelados requisitar={requisitar} />}
-        {aba === "visao" && <Dashboard requisitar={requisitar} />}
+        {aba === "visao" && (
+          <>
+            <Dashboard requisitar={requisitar} />
+            <Cancelados requisitar={requisitar} />
+          </>
+        )}
         {aba === "servicos" && <Servicos requisitar={requisitar} />}
         {aba === "config" && <Funcionamento requisitar={requisitar} />}
         {aba === "estoque" && <Estoque requisitar={requisitar} />}

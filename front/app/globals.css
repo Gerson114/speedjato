@@ -481,3 +481,49 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 .catalogo li{grid-template-columns:minmax(0,1fr) auto auto}
 .catalogo li>span{white-space:nowrap}
 @media(max-width:760px){.catalogo li{grid-template-columns:minmax(0,1fr) auto}.catalogo li>span{white-space:normal}}
+
+/* Cabeçalho do admin no celular: logo, sino e sair numa linha só */
+.painel .barra-dentro{gap:12px}
+.painel .barra .identidade{min-width:0}
+.painel .barra .identidade>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra-acoes{flex:none}
+.som-alerta,.painel .barra .sair{white-space:nowrap}
+@media(max-width:600px){
+ .painel .barra-dentro{min-height:58px}
+ .painel .barra .identidade{gap:10px}
+ .painel .barra .logo-speedjato{width:92px}
+ .barra-acoes{gap:6px}
+ .som-alerta{width:40px;min-height:40px;padding:0;justify-content:center}
+ .painel .barra .sair{min-width:40px;min-height:40px;padding:0 8px}
+}
+@media(max-width:420px){
+ .painel .barra .divisor,.painel .barra .identidade>span:last-child,.painel .barra .sair-texto{display:none}
+}
+
+/* Cancelados dentro da visão geral */
+.painel .cancelados{margin-top:8px}
+.painel .cancelados .dash-cabecalho select{width:auto;min-width:190px}
+@media(max-width:760px){
+ .painel .cancelados-resumo{grid-template-columns:1fr 1fr;gap:10px}
+ .painel .cancelados-resumo .cancelados-valor{grid-column:1/-1}
+ .painel .cancelados-resumo strong{font-size:1.6rem}
+ .painel .cancelados .dash-cabecalho{flex-direction:column;align-items:stretch}
+ .painel .cancelados .dash-cabecalho select{width:100%;min-width:0}
+ .painel .cancelados .quadro-topo .filtro-tipo{display:flex;width:100%}
+ .painel .cancelados .filtro-tipo button{flex:1;min-height:40px;padding:6px 4px}
+ .cancelados-clientes li{flex-direction:column;align-items:flex-start;gap:4px;padding:12px 15px}
+ .cancelados-clientes li div{min-width:0;max-width:100%}
+ .cancelados-clientes li span{overflow-wrap:anywhere}
+ /* Tabela vira cartões no celular */
+ .painel .cancelados .rolagem table.tabela-cartoes{min-width:0}
+ .tabela-cartoes thead{display:none}
+ .tabela-cartoes,.tabela-cartoes tbody,.tabela-cartoes tr,.tabela-cartoes td{display:block;width:100%}
+ .tabela-cartoes tr{padding:12px 15px;border-top:1px solid var(--linha)}
+ .tabela-cartoes tr:first-child{border-top:0}
+ .tabela-cartoes tbody tr:hover{background:transparent}
+ .tabela-cartoes td{position:relative;padding:5px 0 5px 92px;border:0;white-space:normal;overflow-wrap:anywhere}
+ .tabela-cartoes td::before{content:attr(data-rotulo);position:absolute;left:0;top:7px;width:84px;color:var(--suave);font-size:.78rem;font-weight:600}
+ .tabela-cartoes td br{display:none}
+ .tabela-cartoes td small{display:block}
+ .cancelados .motivo{max-width:none}
+}

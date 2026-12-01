@@ -6,12 +6,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -35,6 +37,37 @@ func DoAmbiente() Configuracao {
 }
 
 func (c Configuracao) Ativa() bool { return c.Publica != "" && c.Privada != "" && c.Assunto != "" }
+
+var (
+	travaChaves  sync.Mutex
+	chavesSalvas *Configuracao
+)
+
+// Carregar usa as chaves do ambiente. Sem elas, gera um par uma única vez e
+// guarda no banco, assim o push funciona sem configuração manual.
+func Carregar(ctx context.Context, db *sql.DB) (Configuracao, error) {
+	cfg := DoAmbiente()
+	if cfg.Publica != "" && cfg.Privada != "" {
+		return cfg, nil
+	}
+	travaChaves.Lock()
+	defer travaChaves.Unlock()
+	if chavesSalvas != nil {
+		return *chavesSalvas, nil
+	}
+	privada, publica, err := webpush.GenerateVAPIDKeys()
+	if err != nil {
+		return cfg, err
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO push_chaves(id,publica,privada) VALUES(1,$1,$2) ON CONFLICT (id) DO NOTHING", publica, privada); err != nil {
+		return cfg, err
+	}
+	if err := db.QueryRowContext(ctx, "SELECT publica, privada FROM push_chaves WHERE id=1").Scan(&cfg.Publica, &cfg.Privada); err != nil {
+		return cfg, err
+	}
+	chavesSalvas = &cfg
+	return cfg, nil
+}
 
 // Serviços de push dos navegadores. O servidor só envia para esses hosts,
 // para que um endereço informado pelo navegador não vire acesso a outra rede.
@@ -64,19 +97,24 @@ func EndpointValido(bruto string) bool {
 
 // Acompanhar envia os avisos pendentes a cada poucos segundos até ctx terminar.
 // Cada aviso é reservado com SKIP LOCKED, então várias instâncias não duplicam.
-func Acompanhar(ctx context.Context, db *sql.DB, cfg Configuracao) {
-	if !cfg.Ativa() {
-		slog.Info("notificações push desligadas: configure VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY")
-		return
-	}
+func Acompanhar(ctx context.Context, db *sql.DB) {
 	cliente := &http.Client{Timeout: 10 * time.Second}
 	ticker := time.NewTicker(4 * time.Second)
 	defer ticker.Stop()
+	avisado := false
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			cfg, err := Carregar(ctx, db)
+			if err != nil || !cfg.Ativa() {
+				if !avisado && ctx.Err() == nil {
+					slog.Error("notificações push desligadas: configure CLIENTE_ORIGIN ou VAPID_SUBJECT", "err", err)
+					avisado = true
+				}
+				continue
+			}
 			if err := enviarPendentes(ctx, db, cfg, cliente); err != nil && ctx.Err() == nil {
 				slog.Error("falha ao enviar notificações", "err", err)
 			}
@@ -155,9 +193,12 @@ func enviarParaCliente(ctx context.Context, db *sql.DB, cfg Configuracao, httpCl
 		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		resp.Body.Close()
-		// O aparelho cancelou a inscrição ou ela expirou.
-		if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound {
+		switch {
+		case resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound:
+			// O aparelho cancelou a inscrição ou ela expirou.
 			_, _ = db.ExecContext(ctx, "DELETE FROM push_inscricoes WHERE id=$1", d.id)
+		case resp.StatusCode >= 400:
+			falhas = append(falhas, fmt.Errorf("serviço de push respondeu %d", resp.StatusCode))
 		}
 	}
 	return errors.Join(falhas...)
