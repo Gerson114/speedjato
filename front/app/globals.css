@@ -465,3 +465,19 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 @keyframes alerta-entra{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.alerta-novo{animation:none}}
 @media(max-width:600px){.som-alerta span{display:none}}
+
+/* Azul SpeedJato, igual ao painel do cliente */
+:root{--laranja:#1d3bf2}
+.painel .barra{background:#0a1222;border:0}
+.painel .barra .sair:hover{background:#16213a}
+.som-alerta{border-color:#2c3a5a}
+.som-alerta:hover{background:#16213a}
+.primario,.painel .primario{background:#1d3bf2;border-color:#1d3bf2;color:#fff}
+.primario:hover,.painel .primario:hover{background:#132ab8;border-color:#132ab8;color:#fff}
+.painel .menu-secoes a[aria-current="page"]{background:#1d3bf2;color:#fff;box-shadow:none}
+.painel .menu-secoes a:hover:not([aria-current="page"]){background:#e8ecff;color:#132ab8}
+.filtro-tipo button[aria-pressed=true]{background:#1d3bf2;color:#fff}
+.alerta-novo{border-left-color:#1d3bf2}
+.catalogo li{grid-template-columns:minmax(0,1fr) auto auto}
+.catalogo li>span{white-space:nowrap}
+@media(max-width:760px){.catalogo li{grid-template-columns:minmax(0,1fr) auto}.catalogo li>span{white-space:normal}}
