@@ -17,8 +17,7 @@ services:
 
   app:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ./back
     restart: unless-stopped
     stop_grace_period: 135s
     depends_on:
@@ -50,10 +49,7 @@ services:
 
   admin:
     build:
-      context: .
-      dockerfile: Dockerfile.front
-      args:
-        APP_DIR: front/my-app
+      context: ./front
     restart: unless-stopped
     depends_on:
       app:
@@ -63,7 +59,7 @@ services:
       BACKEND_URL: http://app:8080
       APP_ORIGIN: ${ADMIN_ORIGIN:?configure ADMIN_ORIGIN}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:?configure GATEWAY_TOKEN}
-      TRUSTED_CLIENT_IP_HEADER: X-Forwarded-For
+      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Forwarded-For}
       PORT: "3000"
       HOSTNAME: 0.0.0.0
     expose:
@@ -71,10 +67,7 @@ services:
 
   cliente:
     build:
-      context: .
-      dockerfile: Dockerfile.front
-      args:
-        APP_DIR: frontc/my-app
+      context: ./frontcliente
     restart: unless-stopped
     depends_on:
       app:
@@ -84,7 +77,7 @@ services:
       BACKEND_URL: http://app:8080
       APP_ORIGIN: ${CLIENTE_ORIGIN:?configure CLIENTE_ORIGIN}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:?configure GATEWAY_TOKEN}
-      TRUSTED_CLIENT_IP_HEADER: X-Forwarded-For
+      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Forwarded-For}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       PORT: "3000"
       HOSTNAME: 0.0.0.0

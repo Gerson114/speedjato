@@ -1,0 +1,16 @@
+# Sobe tudo na sua máquina, sem HTTPS:
+#   docker compose -p lava-local -f docker-compose.yml -f docker-compose.local.yml --env-file .env.local-compose up -d --build
+# Admin: http://localhost:3100  ·  Cliente: http://localhost:3000
+services:
+  app:
+    environment:
+      APP_ENV: development
+      GIN_MODE: debug
+      COOKIE_SECURE: "false"
+      GATEWAY_CLIENT_IP_REQUIRED: "false"
+  admin:
+    ports:
+      - "127.0.0.1:3100:3000"
+  cliente:
+    ports:
+      - "127.0.0.1:3000:3000"

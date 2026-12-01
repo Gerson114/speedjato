@@ -1,0 +1,11 @@
+# Não copiar segredos nem lixo para a imagem
+.env
+.env.*
+*.pem
+*.key
+*.db
+*.db-*
+*.md
+Dockerfile
+.dockerignore
+/server

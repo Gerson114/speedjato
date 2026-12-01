@@ -1,4 +1,16 @@
-# Backend Lava
+# Lava
+
+O repositório tem três partes:
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `back/` | API em Go (Gin + PostgreSQL) e migrações. |
+| `front/` | Painel do administrador (Next.js). |
+| `frontcliente/` | Painel do cliente (Next.js). |
+
+Cada pasta tem o próprio `Dockerfile`. O `docker-compose.yml` da raiz sobe banco, API e os dois painéis.
+
+## Backend
 
 Base em Go com Gin e PostgreSQL. O servidor abre um pool de conexões e inicia a API na porta 8080. Em desenvolvimento, aplica migrações pendentes. Em produção, exige que as migrações tenham sido executadas antes de iniciar.
 
@@ -10,13 +22,14 @@ sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env
 docker compose up --build
 ```
 
-A API fica em `http://localhost:8081`. A variável `PORT` altera a porta publicada no host. O PostgreSQL fica na rede interna do Compose e persiste os dados no volume `pgdata`.
+O Compose não publica portas no host: a API, o banco e os painéis ficam na rede interna, e o acesso externo passa pelo proxy (no Dokploy, o Traefik). O PostgreSQL persiste os dados no volume `pgdata`.
 
 ## Executar com Go
 
-Use Go 1.26 e um PostgreSQL acessível na sua máquina. Prepare o `.env` e a chave JWT como acima, descomente `DATABASE_URL` no `.env` e ajuste a conexão para esse banco.
+Use Go 1.26 e um PostgreSQL acessível na sua máquina. Prepare o `.env` na raiz e a chave JWT como acima, descomente `APP_ENV=development` e `DATABASE_URL` no `.env` e ajuste a conexão para esse banco. A API lê o `.env` de `back/` ou da raiz.
 
 ```sh
+cd back
 go run ./cmd
 ```
 
@@ -90,20 +103,19 @@ A confirmação retorna `201` com o número da reserva e o horário de término.
 
 ## Adicionar funcionalidades
 
-Registre seus endpoints em `SetupRoutes`, em `internal/router/router.go`. A função recebe o contexto da aplicação, o roteador Gin e o pool `*sql.DB`. A conexão com o banco fica em `external/db`.
+Registre seus endpoints em `SetupRoutes`, em `back/internal/router/router.go`. A função recebe o contexto da aplicação, o roteador Gin e o pool `*sql.DB`. A conexão com o banco fica em `back/external/db`.
 
-Os middlewares em `internal/middleware` aplicam CORS, cabeçalhos de segurança, limites por IP, concorrência, tamanho de corpo e prazo da requisição. Em desenvolvimento, `GATEWAY_TOKEN` é opcional. Com o gateway ativo, o proxy envia `X-Gateway-Token` e pode identificar o IP do cliente com `X-Client-IP`.
+Os middlewares em `back/internal/middleware` aplicam CORS, cabeçalhos de segurança, limites por IP, concorrência, tamanho de corpo e prazo da requisição. Em desenvolvimento, `GATEWAY_TOKEN` é opcional. Com o gateway ativo, o proxy envia `X-Gateway-Token` e pode identificar o IP do cliente com `X-Client-IP`.
 
 Com `APP_ENV=production`, configure `GIN_MODE=release`, origens HTTPS em `CORS_ORIGINS`, um `GATEWAY_TOKEN` de pelo menos 32 bytes e `GATEWAY_CLIENT_IP_REQUIRED=true`. Use também `COOKIE_SECURE=true` e uma `JWT_SECRET` própria, diferente do token do gateway. Nesse modo, forneça as configurações pelo ambiente do processo.
 
 ## Atualização para produção
 
-As migrações estão em `external/db/migrations`. Cada arquivo aplicado fica registrado com checksum em `schema_migrations`. Arquivos já aplicados devem ser preservados; novas mudanças usam um novo arquivo numerado. A execução usa transação e lock para impedir aplicação concorrente. A primeira migração reconhece as tabelas da versão anterior.
+As migrações estão em `back/external/db/migrations`. Cada arquivo aplicado fica registrado com checksum em `schema_migrations`. Arquivos já aplicados devem ser preservados; novas mudanças usam um novo arquivo numerado. A execução usa transação e lock para impedir aplicação concorrente. A primeira migração reconhece as tabelas da versão anterior.
 
 Com as variáveis de produção configuradas e o banco acessível, execute na implantação:
 
 ```sh
-export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 docker compose config --quiet
 docker compose build app
 docker compose up -d db
@@ -115,7 +127,7 @@ docker compose run --rm --entrypoint /migrate app
 docker compose up -d --wait app
 ```
 
-Para execução sem Compose, use `go run ./cmd/migrate` antes de iniciar o servidor com `APP_ENV=production`. Em produção o servidor verifica as migrações sem alterar o schema. Em desenvolvimento elas são aplicadas automaticamente.
+Para execução sem Compose, use `cd back && go run ./cmd/migrate` antes de iniciar o servidor com `APP_ENV=production`. Em produção o servidor verifica as migrações sem alterar o schema. Em desenvolvimento elas são aplicadas automaticamente.
 
 Nos dois servidores Next.js, configure `BACKEND_URL`, `APP_ORIGIN` com o domínio HTTPS correspondente, `GATEWAY_TOKEN` igual ao backend e `TRUSTED_CLIENT_IP_HEADER=X-Real-IP`. O proxy reverso deve **sobrescrever** esse cabeçalho com o IP da conexão. Para Nginx diretamente exposto aos clientes, o bloco que encaminha ao Next.js precisa de:
 
@@ -140,30 +152,42 @@ A migração 008 cria índices para histórico e consultas por cliente. Como as 
 
 `./scripts/backup-banco.sh` gera um arquivo `pg_dump` em `backups/`, com permissões restritas. Programe sua execução no servidor e copie os arquivos para armazenamento fora da máquina, com retenção definida. A pasta local e o volume do PostgreSQL precisam de proteção contra perda do host. Valide a restauração de backups reais em um banco separado antes de uma atualização importante.
 
-## Template de produção com os dois painéis
+## Rodar tudo localmente
 
-No Dokploy, selecione Docker Compose, use a raiz do repositório como diretório e `compose.template.yml` como arquivo Compose. Os builds usam a raiz como contexto e escolhem o painel por `APP_DIR`; não configure outro Dockerfile no painel da plataforma.
+`docker-compose.local.yml` sobe banco, API e os dois painéis em HTTP, sem Dokploy. Crie um `.env.local-compose` com as mesmas variáveis de `.env.example`, usando `ADMIN_ORIGIN=http://localhost:3100` e `CLIENTE_ORIGIN=http://localhost:3000`.
+
+```sh
+docker compose -p lava-local -f docker-compose.yml -f docker-compose.local.yml --env-file .env.local-compose up -d --build --wait
+```
+
+Painel do cliente em `http://localhost:3000` e do administrador em `http://localhost:3100/admin`. Para parar, use o mesmo comando com `down`.
+
+## Implantação no Dokploy
+
+No Dokploy, crie um serviço do tipo Docker Compose a partir deste repositório. Use a raiz como diretório e `./docker-compose.yml` como Compose Path. Cada serviço compila a partir da própria pasta (`back`, `front`, `frontcliente`); não configure outro Dockerfile na plataforma.
+
+Na aba Environment, cole as variáveis de `.env.example` preenchidas.
 
 Configure `ADMIN_ORIGIN` e `CLIENTE_ORIGIN` com as duas origens HTTPS públicas, sem barra final. Defina `POSTGRES_PASSWORD`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Gere valores independentes para `JWT_SECRET` e `GATEWAY_TOKEN` executando `openssl rand -hex 32` uma vez para cada variável.
 
 No Dokploy, configure um domínio HTTPS para o serviço `admin` na porta interna 3000 e outro para `cliente`, também na porta 3000. A API e o banco não precisam de domínio público. Configure o proxy para encaminhar o IP real e defina `TRUSTED_CLIENT_IP_HEADER` com o cabeçalho confiável que ele fornece. O padrão é `X-Forwarded-For`; se o proxy fornecer `X-Real-IP`, defina `TRUSTED_CLIENT_IP_HEADER=X-Real-IP` no ambiente do Compose. Garanta que o proxy substitua esse cabeçalho recebido de fora e que os painéis não sejam acessíveis diretamente.
 
 ```sh
-docker compose -f compose.template.yml config --quiet
-docker compose -f compose.template.yml up -d --build --wait
+docker compose config --quiet
+docker compose up -d --build --wait
 ```
 
 A API executa as migrações antes de iniciar e os painéis aguardam a prontidão da API. O volume `pgdata` mantém os dados entre implantações do mesmo projeto. Em atualização de uma instalação existente, confira o projeto e o volume de destino e faça o backup antes de subir a nova versão.
 
 O chat está desativado nos painéis e na API. O histórico permanece no banco.
 
-Os painéis apontam para `http://app:8080` pela rede interna. O Dockerfile de frontend recebe `APP_DIR` no build para compilar cada painel com suas próprias dependências.
+Os painéis apontam para `http://app:8080` pela rede interna. Cada painel compila com as próprias dependências, a partir de `front/` ou `frontcliente/`.
 
 ### Entrar com o Google na área do cliente
 
 Crie um cliente OAuth do tipo aplicativo Web no Google Cloud e cadastre a origem exata do painel do cliente nas origens JavaScript autorizadas (por exemplo, `http://localhost:3000` no desenvolvimento). Configure a tela de consentimento e, se o aplicativo estiver em teste, adicione os usuários de teste.
 
-Defina `GOOGLE_CLIENT_ID` na API Go e no servidor Next.js de `frontc/my-app`. Na API, defina também `GOOGLE_CLIENT_SECRET` e `CLIENTE_ORIGIN` (a origem exata do painel, sem barra final). Com o Compose de implantação, preencha as duas variáveis no ambiente do projeto e recrie os serviços app e cliente.
+Defina `GOOGLE_CLIENT_ID` na API Go e no servidor Next.js de `frontcliente/`. Na API, defina também `GOOGLE_CLIENT_SECRET` e `CLIENTE_ORIGIN` (a origem exata do painel, sem barra final). Com o Compose de implantação, preencha as duas variáveis no ambiente do projeto e recrie os serviços app e cliente.
 
 O primeiro acesso cria uma conta de cliente. Se o e-mail já pertencer a um cadastro com senha, a tela orienta o cliente a usar a senha desse cadastro.
 
