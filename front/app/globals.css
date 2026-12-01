@@ -527,3 +527,17 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
  .tabela-cartoes td small{display:block}
  .cancelados .motivo{max-width:none}
 }
+
+/* Menu do admin no celular e tablet: uma linha só, com rolagem lateral e fixa no topo */
+@media(max-width:1023px){
+ .painel .navegacao-admin{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--linha)}
+ .painel .menu-secoes{display:flex;gap:4px;padding:8px 12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .painel .menu-secoes::-webkit-scrollbar{display:none}
+ .painel .menu-secoes a{flex:none;flex-direction:row;gap:7px;min-height:40px;padding:8px 14px;font-size:.86rem;font-weight:600;white-space:nowrap;scroll-snap-align:start}
+ .painel .menu-secoes svg{width:17px;height:17px}
+}
+/* Logo inteiro no cabeçalho do celular */
+@media(max-width:600px){
+ .painel .barra-dentro{min-height:60px;padding-block:6px}
+ .painel .barra .logo-speedjato{width:84px}
+}

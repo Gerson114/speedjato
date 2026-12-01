@@ -1,6 +1,7 @@
 "use client";
 import { acompanhar } from "../acompanhar";
 import { ativarPush, desativarPush, estadoPush, registrarServiceWorker, type EstadoPush } from "./push";
+import { liberarSom, tocarAviso } from "./som";
 import Image from "next/image";
 import Script from "next/script";
 import Link from "next/link";
@@ -415,14 +416,24 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
       falha,
       10000,
     );
+    let ultimoAviso: number | null = null;
     const pararAvisos = acompanhar(
       (signal) => api<Aviso[]>("avisos", "GET", undefined, signal),
-      (lista) => setAvisos(secaoRef.current === "avisos" ? lerAvisos(lista) : lista),
+      (lista) => {
+        // Bipe quando chega aviso novo com o painel aberto. Na primeira carga só guarda o maior id.
+        const maior = lista.reduce((m, a) => Math.max(m, a.id), 0);
+        const anterior = ultimoAviso;
+        ultimoAviso = Math.max(anterior ?? 0, maior);
+        if (anterior !== null && lista.some((a) => a.id > anterior && !a.lido)) tocarAviso();
+        setAvisos(secaoRef.current === "avisos" ? lerAvisos(lista) : lista);
+      },
       falha,
     );
+    const pararSom = liberarSom();
     return () => {
       pararVeiculos();
       pararAvisos();
+      pararSom();
     };
   }, [logado]);
 

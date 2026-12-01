@@ -14,6 +14,10 @@ self.addEventListener("push", (evento) => {
       badge: "/icone-192.png",
       tag: "speedjato-aviso",
       renotify: true,
+      // Toca o som de notificação do aparelho e vibra, mesmo com a tela apagada.
+      silent: false,
+      vibrate: [300, 150, 300, 150, 300],
+      requireInteraction: true,
       data: { url: dados.url || "/#avisos" },
     }),
   );
