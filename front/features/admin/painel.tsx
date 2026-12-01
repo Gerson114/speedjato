@@ -334,10 +334,6 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
       window.removeEventListener("popstate", sincronizar);
     };
   }, []);
-  // No celular o menu rola para o lado: deixa a seção aberta sempre visível.
-  useEffect(() => {
-    document.querySelector('.menu-secoes a[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [aba, logado]);
   const [erro, setErro] = useState("");
   const requisitar: Requisitar = useCallback(
     async <T,>(

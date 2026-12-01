@@ -1,22 +1,82 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { origemDoSite } from "./origem";
 import "./globals.css";
 
 const texto = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-texto" });
 
-export const metadata: Metadata = {
-  title: "SpeedJato | Agende sua lavagem",
-  description: "Cadastre seu veículo e escolha o melhor horário para sua lavagem.",
-  appleWebApp: { capable: true, title: "SpeedJato", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icone-192.png" },
+const titulo = "SpeedJato | Agende sua lavagem online";
+const descricao =
+  "Agende a lavagem do seu carro online no SpeedJato. Escolha o serviço e o horário, cadastre seu veículo e acompanhe cada etapa pelo celular.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const origem = await origemDoSite();
+  return {
+    metadataBase: new URL(origem),
+    title: { default: titulo, template: "%s | SpeedJato" },
+    description: descricao,
+    applicationName: "SpeedJato",
+    keywords: ["lava-jato", "lavagem de carro", "agendar lavagem", "lavagem automotiva", "SpeedJato", "estética automotiva"],
+    category: "automotive",
+    alternates: { canonical: "/" },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+    },
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      siteName: "SpeedJato",
+      url: "/",
+      title: titulo,
+      description: descricao,
+      images: [{ url: "/og-speedjato.png", width: 1200, height: 630, alt: "SpeedJato" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: titulo,
+      description: descricao,
+      images: ["/og-speedjato.png"],
+    },
+    icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "SpeedJato", statusBarStyle: "black-translucent" },
+    formatDetection: { telephone: false, email: false, address: false },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#0a1222",
+  colorScheme: "light",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
-export const viewport: Viewport = { themeColor: "#0a1222", viewportFit: "cover" };
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const origem = await origemDoSite();
+  // Dados estruturados para o Google entender que é um lava-jato com agendamento online.
+  const dados = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${origem}/#site`, url: `${origem}/`, name: "SpeedJato", inLanguage: "pt-BR" },
+      {
+        "@type": "AutoWash",
+        "@id": `${origem}/#empresa`,
+        name: "SpeedJato",
+        url: `${origem}/`,
+        logo: `${origem}/icone-512.png`,
+        image: `${origem}/og-speedjato.png`,
+        description: descricao,
+      },
+    ],
+  };
   return (
     <html lang="pt-BR" className={texto.variable}>
-      <body>{children}</body>
+      <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(dados).replace(/</g, "\\u003c") }} />
+        {children}
+      </body>
     </html>
   );
 }

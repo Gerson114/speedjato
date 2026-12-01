@@ -528,16 +528,21 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
  .cancelados .motivo{max-width:none}
 }
 
-/* Menu do admin no celular e tablet: uma linha só, com rolagem lateral e fixa no topo */
+/* Menu do admin no celular e tablet: grade com ícone em cima, fácil de tocar */
 @media(max-width:1023px){
- .painel .navegacao-admin{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--linha)}
- .painel .menu-secoes{display:flex;gap:4px;padding:8px 12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
- .painel .menu-secoes::-webkit-scrollbar{display:none}
- .painel .menu-secoes a{flex:none;flex-direction:row;gap:7px;min-height:40px;padding:8px 14px;font-size:.86rem;font-weight:600;white-space:nowrap;scroll-snap-align:start}
- .painel .menu-secoes svg{width:17px;height:17px}
+ .painel .menu-secoes{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px}
+ .painel .menu-secoes a{flex-direction:column;justify-content:center;gap:5px;min-height:60px;padding:8px 4px;font-size:.8rem;font-weight:600;text-align:center;border-radius:6px}
+ .painel .menu-secoes svg{width:20px;height:20px}
 }
-/* Logo inteiro no cabeçalho do celular */
+@media(min-width:761px) and (max-width:1023px){
+ .painel .menu-secoes{grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:20px}
+}
+/* Espaçamento do cabeçalho do admin: logo inteiro, nada colado */
+.painel .barra-dentro{padding-block:10px;gap:16px}
+.painel .barra .identidade{display:flex;align-items:center;gap:14px}
+.barra-acoes{gap:10px}
 @media(max-width:600px){
- .painel .barra-dentro{min-height:60px;padding-block:6px}
- .painel .barra .logo-speedjato{width:84px}
+ .painel .barra-dentro{width:calc(100% - 28px);min-height:60px;padding-block:8px}
+ .painel .barra .logo-speedjato{width:88px}
+ .barra-acoes{gap:8px}
 }
