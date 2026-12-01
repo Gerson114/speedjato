@@ -7,6 +7,8 @@ const texto = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], 
 export const metadata: Metadata = {
   title: "SpeedJato | Agende sua lavagem",
   description: "Cadastre seu veículo e escolha o melhor horário para sua lavagem.",
+  appleWebApp: { capable: true, title: "SpeedJato", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icone-192.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#121314", viewportFit: "cover" };

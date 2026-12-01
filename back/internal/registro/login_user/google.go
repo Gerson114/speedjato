@@ -33,7 +33,8 @@ func Google(c *gin.Context, db *sql.DB) {
 		return
 	}
 	var entrada struct {
-		Code string `json:"code" binding:"required"`
+		Code       string `json:"code" binding:"required"`
+		RememberMe bool   `json:"rememberMe"`
 	}
 	if c.ShouldBindJSON(&entrada) != nil {
 		c.JSON(400, gin.H{"error": "Código do Google inválido"})
@@ -76,7 +77,7 @@ func Google(c *gin.Context, db *sql.DB) {
 		c.JSON(403, gin.H{"error": "Acesso à área do cliente bloqueado"})
 		return
 	}
-	emitirSessao(c, cred, email, false)
+	emitirSessao(c, cred, email, entrada.RememberMe)
 }
 
 var clienteGoogle = &http.Client{

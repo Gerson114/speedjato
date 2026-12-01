@@ -449,3 +449,19 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 
 /* Cabeçalhos de tabela em caixa normal */
 .painel th{text-transform:none!important;letter-spacing:0!important;font-size:.82rem}
+.manter-conectado{display:flex;align-items:center;gap:10px;margin-top:16px;font-weight:500;cursor:pointer}
+.manter-conectado input{width:18px;height:18px;margin:0}
+
+/* Alerta de novo agendamento */
+.barra-acoes{display:flex;align-items:center;gap:14px}
+.som-alerta{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font-weight:600;cursor:pointer}
+.som-alerta svg{width:18px;height:18px}
+.som-alerta[aria-pressed=false]{color:rgba(255,255,255,.6)}
+.alerta-novo{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:60;display:grid;gap:12px;width:min(360px,calc(100vw - 32px));padding:18px 20px;background:#fff;border:1px solid var(--linha);border-left:6px solid #13924f;animation:alerta-entra .25s ease-out}
+.alerta-novo>div:first-child{display:grid;gap:2px}
+.alerta-novo strong{font-size:1.05rem}
+.alerta-novo span{color:var(--suave);font-size:.9rem}
+.alerta-acoes{display:flex;gap:10px;align-items:center}
+@keyframes alerta-entra{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.alerta-novo{animation:none}}
+@media(max-width:600px){.som-alerta span{display:none}}

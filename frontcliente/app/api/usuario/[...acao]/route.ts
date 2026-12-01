@@ -4,7 +4,7 @@ type Context={params:Promise<{acao:string[]}>};
 async function encaminhar(req:NextRequest,{params}:Context){
  const path=(await params).acao.join("/"),method=req.method;
  const login=(path==="login"||path==="google")&&method==="POST",cadastro=path==="cadastro"&&method==="POST";
- const permitido=login||cadastro||(path==="sair"&&method==="POST")||(path==="servicos"&&method==="GET")||(path==="veiculos"&&["GET","POST"].includes(method))||(path==="agendamentos"&&["GET","POST"].includes(method))||(/^agendamentos\/[1-9]\d*\/cancelar$/.test(path)&&method==="POST")||(path==="avisos"&&method==="GET")||(path==="perfil"&&method==="GET")||(path==="horarios"&&method==="GET")||(path==="disponibilidade"&&method==="GET");
+ const permitido=login||cadastro||(path==="sair"&&method==="POST")||(path==="servicos"&&method==="GET")||(path==="veiculos"&&["GET","POST"].includes(method))||(path==="agendamentos"&&["GET","POST"].includes(method))||(/^agendamentos\/[1-9]\d*\/cancelar$/.test(path)&&method==="POST")||(path==="avisos"&&method==="GET")||(path==="avisos/lidos"&&method==="POST")||(path==="push/chave"&&method==="GET")||(["push","push/remover"].includes(path)&&method==="POST")||(path==="perfil"&&method==="GET")||(path==="horarios"&&method==="GET")||(path==="disponibilidade"&&method==="GET");
  if(!permitido)return NextResponse.json({error:"Rota inválida"},{status:404});
   const origin = req.headers.get("origin");
   if (path === "google" && (!origin || req.headers.get("x-requested-with") !== "XMLHttpRequest")) return NextResponse.json({error:"Origem não permitida"},{status:403});

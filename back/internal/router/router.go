@@ -12,6 +12,7 @@ import (
 	"lava/internal/agenda"
 	"lava/internal/config"
 	"lava/internal/middleware"
+	"lava/internal/notificacao"
 	cadastrouser "lava/internal/registro/cadastro_user"
 	loginuser "lava/internal/registro/login_user"
 
@@ -38,6 +39,7 @@ func Novo(ctx context.Context, db *sql.DB) (*gin.Engine, error) {
 		}
 	}()
 	go acompanharFila(ctx, db)
+	go notificacao.Acompanhar(ctx, db, notificacao.DoAmbiente())
 	r := gin.New()
 	var proxies []string
 	for value := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {

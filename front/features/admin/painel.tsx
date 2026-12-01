@@ -17,6 +17,7 @@ import { Servicos, Funcionamento } from "./configuracao/editores";
 import Estoque from "./estoque/estoque";
 import { AgendarBalcao } from "./agenda/agendar-balcao";
 import { Cancelados } from "./cancelados";
+import { AlertaNovos } from "./alerta";
 
 function Login({ entrar }: { entrar: () => void }) {
   const [mostrar, setMostrar] = useState(false);
@@ -32,6 +33,7 @@ function Login({ entrar }: { entrar: () => void }) {
       await api("login", "POST", {
         email: String(dados.get("email")).trim(),
         password: dados.get("senha"),
+        rememberMe: dados.get("manter") === "on",
       });
       entrar();
     } catch (e) {
@@ -89,6 +91,10 @@ function Login({ entrar }: { entrar: () => void }) {
                 <Icone nome={mostrar ? "hidden" : "eye"} />
               </button>
             </div>
+            <label className="manter-conectado">
+              <input type="checkbox" name="manter" defaultChecked />
+              Manter conectado por 30 dias
+            </label>
             {erro && (
               <p className="erro" role="alert">
                 {erro}
@@ -372,10 +378,13 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
             <span className="divisor" />
             <span>Administração</span>
           </div>
+          <div className="barra-acoes">
+          <AlertaNovos requisitar={requisitar} verAgenda={() => { window.location.hash = "agenda"; setAba("agenda"); }} />
           <button className="sair" onClick={sair}>
             <Icone nome="sair" />
             Sair
           </button>
+          </div>
         </div>
       </header>
       <nav className="navegacao-admin" aria-label="Navegação administrativa">

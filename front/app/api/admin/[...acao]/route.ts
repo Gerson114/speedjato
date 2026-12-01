@@ -28,7 +28,7 @@ async function encaminhar(req: NextRequest, context: Context) {
     (/^estoque\/[1-9]\d*\/consumo$/.test(path) && method === "POST") ||
     (/^servicos\/[1-9]\d*$/.test(path) && ["PUT", "DELETE"].includes(method)) ||
     (path === "configuracao" && ["GET", "PUT"].includes(method)) ||
-    (["agendamentos", "agendamentos/novidades"].includes(path) && method === "GET") ||
+    (["agendamentos", "agendamentos/novidades", "agendamentos/ultimo"].includes(path) && method === "GET") ||
     (path === "agendamentos/balcao" && method === "POST") ||
     (/^agendamentos\/[1-9]\d*\/chegada$/.test(path) && method === "PUT") ||
     (path === "horarios" && method === "GET") ||

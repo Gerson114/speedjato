@@ -290,7 +290,7 @@ label small{font-size:.82rem}
 @media(max-width:400px){
   .linha-2{grid-template-columns:1fr}
   .detalhe-numeros{gap:20px}
-  .barra-acao span{display:none}
+  .barra-acao>div>span{display:none}
 }
 
 /* Filtro carro/moto e promoção */
@@ -351,3 +351,86 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 .servico-rodape{align-items:flex-end}
 .servico-rodape .preco-com-promocao{display:grid;gap:0}
 .servico-rodape .preco-com-promocao s{font-size:.95rem}
+.manter-conectado{display:flex;align-items:center;gap:10px;font-weight:500}
+.manter-conectado input{width:20px;height:20px;margin:0;accent-color:var(--azul)}
+
+/* Sino de avisos ao lado da logo */
+.menu-marca{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:6px}
+.sino{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1px solid #2c2f33;background:transparent;color:#fff}
+.sino:hover{background:var(--noite-2)}
+.sino svg{width:22px;height:22px}
+.sino small{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;background:#e5341d;color:#fff;font-size:.72rem;font-weight:700;line-height:1}
+.topo-movel .sino{margin-left:auto;width:40px;height:40px}
+.topo-movel .sino+.logo-topo{margin-left:10px}
+.push-cartao{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin-bottom:16px;padding:16px 20px}
+.push-cartao>div{display:grid;gap:2px;flex:1 1 280px}
+.push-cartao span{color:var(--suave);font-size:.92rem}
+
+/* Página de detalhes do serviço */
+.servico-pagina{padding-bottom:40px}
+.trilha{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:18px;color:var(--suave);font-size:.9rem}
+.link-trilha{padding:0;border:0;background:none;color:var(--azul);font-weight:600;cursor:pointer}
+.link-trilha:hover{text-decoration:underline}
+.trilha [aria-current]{color:var(--tinta)}
+.servico-grade{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
+.servico-principal{display:grid;gap:0;background:var(--cartao);border:1px solid var(--linha)}
+.servico-cabecalho{padding:28px 28px 24px}
+.servico-cabecalho h1{font-size:clamp(1.8rem,3vw,2.4rem);line-height:1.1}
+.servico-meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0;padding:0;list-style:none;color:var(--suave);font-size:.95rem}
+.servico-meta li{display:inline-flex;align-items:center;gap:7px}
+.servico-meta svg{width:18px;height:18px}
+.meta-promocao{color:var(--vermelho)!important;font-weight:600}
+.servico-descricao{margin-top:16px;font-size:1.05rem;line-height:1.6;max-width:62ch}
+.servico-bloco{padding:24px 28px;border-top:1px solid var(--linha)}
+.servico-bloco h2{margin-bottom:14px;font-size:1.1rem}
+.lista-incluido{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px 24px;margin:0;padding:0;list-style:none}
+.lista-incluido li{display:flex;gap:10px;align-items:flex-start}
+.lista-incluido svg{flex:none;margin-top:2px;color:var(--verde)}
+.lista-produtos{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.lista-produtos li{padding:6px 12px;border:1px solid var(--linha);background:#fafaf8;font-size:.92rem}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:18px;margin:0;padding:0;list-style:none;counter-reset:passo}
+.passos li{display:grid;gap:4px;padding-top:12px;border-top:2px solid var(--tinta);counter-increment:passo}
+.passos li::before{content:counter(passo);font-weight:700;color:var(--azul)}
+.passos span{color:var(--suave);font-size:.92rem}
+.bom-saber{display:grid;gap:0;margin:0}
+.bom-saber div{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--linha)}
+.bom-saber div:last-child{border-bottom:0}
+.bom-saber dt{font-weight:600}
+.bom-saber dd{margin:0;color:var(--suave)}
+.outros-servicos{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.outros-servicos li+li{border-top:1px solid var(--linha)}
+.outros-servicos button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border:0;background:none;text-align:left;cursor:pointer}
+.outros-servicos button:hover strong{color:var(--azul)}
+.outros-servicos span{display:grid}
+.outros-servicos small{color:var(--suave)}
+.outros-servicos .preco-com-promocao,.outros-servicos button>span:last-child{font-weight:700;white-space:nowrap}
+.reserva-cartao{position:sticky;top:24px;display:grid;gap:16px;padding:24px;background:var(--cartao);border:1px solid var(--linha);border-top:4px solid var(--azul)}
+.reserva-cartao-preco{display:grid;gap:8px;justify-items:start}
+.reserva-cartao-preco>.preco-com-promocao,.reserva-cartao-preco>span:last-child{font-size:2rem;font-weight:700;line-height:1.1}
+.reserva-cartao-preco .preco-com-promocao{display:grid;gap:2px}
+.reserva-cartao-preco .preco-com-promocao s{font-size:1rem}
+.reserva-cartao dl{display:grid;gap:8px;margin:0;padding:14px 0;border-block:1px solid var(--linha)}
+.reserva-cartao dl div{display:flex;justify-content:space-between;gap:12px}
+.reserva-cartao dt{color:var(--suave)}
+.reserva-cartao dd{margin:0;font-weight:600}
+.reserva-cartao p{color:var(--suave);font-size:.88rem;text-align:center}
+.barra-acao-movel{display:none}
+@media(max-width:900px){
+  .servico-grade{grid-template-columns:1fr}
+  .reserva-cartao{display:none}
+  .barra-acao-movel{display:flex}
+  .servico-cabecalho,.servico-bloco{padding-inline:18px}
+  .bom-saber div{grid-template-columns:1fr;gap:2px}
+}
+
+/* Avisos por dia */
+.filtro-avisos{display:inline-flex;flex-wrap:wrap;margin-bottom:20px;border:1px solid var(--linha);background:var(--cartao)}
+.filtro-avisos button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;background:none;color:var(--suave);font-weight:600;cursor:pointer}
+.filtro-avisos button+button{border-left:1px solid var(--linha)}
+.filtro-avisos button[aria-selected=true]{background:var(--tinta);color:#fff}
+.filtro-avisos small{min-width:22px;padding:1px 6px;background:#efefec;color:var(--tinta);font-size:.75rem;text-align:center}
+.filtro-avisos button[aria-selected=true] small{background:#fff}
+.avisos-dia{max-width:760px;margin-bottom:22px}
+.avisos-dia h2{margin-bottom:10px;font-size:1rem;font-weight:600}
+.avisos-vazio{max-width:760px}
+@media(max-width:520px){.filtro-avisos{display:flex}.filtro-avisos button{flex:1;justify-content:center;padding:0 10px}}

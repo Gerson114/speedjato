@@ -1,9 +1,10 @@
 "use client";
 import { acompanhar } from "../acompanhar";
+import { ativarPush, desativarPush, estadoPush, registrarServiceWorker, type EstadoPush } from "./push";
 import Image from "next/image";
 import Script from "next/script";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 type Perfil = { nome: string; email: string };
 type TipoVeiculo = "carro" | "moto";
@@ -209,6 +210,15 @@ function CartaoReserva({ r, hoje, aoCancelar }: { r: Reserva; hoje: string; dest
   );
 }
 
+function Sino({ naoLidos, abrir }: { naoLidos: number; abrir: () => void }) {
+  return (
+    <button type="button" className="sino" onClick={abrir} aria-label={naoLidos ? `Avisos, ${naoLidos} não lidos` : "Avisos"}>
+      <Icone n="avisos" />
+      {naoLidos > 0 && <small aria-hidden="true">{naoLidos > 99 ? "99+" : naoLidos}</small>}
+    </button>
+  );
+}
+
 function Logo({ className = "" }: { className?: string }) {
   return <Image src="/speedjato.webp" width={594} height={314} alt="SpeedJato" className={`logo-speedjato ${className}`} priority />;
 }
@@ -290,6 +300,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [manterConectado, setManterConectado] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -308,6 +319,19 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
   const [enviandoCancelamento, setEnviandoCancelamento] = useState(false);
   const [erroCancelamento, setErroCancelamento] = useState("");
+  const [avisosDestacados, setAvisosDestacados] = useState<number[]>([]);
+  const secaoRef = useRef<Secao>("servicos");
+  // Ao ver os avisos, marca todos como lidos e o sino volta a zero.
+  const lerAvisos = (lista: Aviso[]) => {
+    const novos = lista.filter((a) => !a.lido).map((a) => a.id);
+    if (novos.length === 0) return lista;
+    setAvisosDestacados((atual) => [...new Set([...atual, ...novos])]);
+    api("avisos/lidos", "POST", {}).catch(() => undefined);
+    return lista.map((a) => ({ ...a, lido: true }));
+  };
+  const [push, setPush] = useState<EstadoPush | null>(null);
+  const [periodoAvisos, setPeriodoAvisos] = useState<"hoje" | "7dias" | "todos">("hoje");
+  const [ativandoPush, setAtivandoPush] = useState(false);
   const [paginaHistorico, setPaginaHistorico] = useState(1);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [filtroHistorico, setFiltroHistorico] = useState("");
@@ -391,12 +415,39 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
       falha,
       10000,
     );
-    const pararAvisos = acompanhar((signal) => api<Aviso[]>("avisos", "GET", undefined, signal), setAvisos, falha);
+    const pararAvisos = acompanhar(
+      (signal) => api<Aviso[]>("avisos", "GET", undefined, signal),
+      (lista) => setAvisos(secaoRef.current === "avisos" ? lerAvisos(lista) : lista),
+      falha,
+    );
     return () => {
       pararVeiculos();
       pararAvisos();
     };
   }, [logado]);
+
+  // Abre direto nos avisos quando a pessoa toca na notificação.
+  useEffect(() => {
+    if (!logado) return;
+    const abrir = () => {
+      if (window.location.hash !== "#avisos") return;
+      secaoRef.current = "avisos";
+      setSecao("avisos");
+      setAvisos((lista) => lerAvisos(lista));
+    };
+    abrir();
+    window.addEventListener("hashchange", abrir);
+    return () => window.removeEventListener("hashchange", abrir);
+  }, [logado]);
+
+  useEffect(() => {
+    if (!logado) return;
+    void registrarServiceWorker().then(() => estadoPush()).then(setPush);
+  }, [logado]);
+
+  useEffect(() => {
+    secaoRef.current = secao;
+  }, [secao]);
 
   useEffect(() => {
     if (!logado || secao !== "servicos" || etapaServico !== "agendar" || !servico || !data) return;
@@ -454,7 +505,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
           callback: async ({ code }) => {
             try {
               if (!code) throw Error("Login com Google cancelado.");
-              await api("google", "POST", { code });
+              await api("google", "POST", { code, rememberMe: manterConectado });
               concluirLogin();
             } catch (e) {
               setErro((e as Error).message);
@@ -483,6 +534,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
     setErro("");
     setMensagem("");
     const credenciais = { email: email.trim(), password: senha };
+    const sessao = { ...credenciais, rememberMe: manterConectado };
     try {
       if (modo === "cadastro") {
         if (senha !== confirmarSenha) throw Error("As senhas não coincidem.");
@@ -490,7 +542,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
         setModo("login");
         setMensagem("Conta criada. Se necessário, entre para continuar.");
       }
-      await api("login", "POST", credenciais);
+      await api("login", "POST", sessao);
       concluirLogin();
     } catch (e) {
       setErro((e as Error).message);
@@ -653,6 +705,10 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                 </label>
               </>
             )}
+            <label className="manter-conectado">
+              <input type="checkbox" checked={manterConectado} onChange={(e) => setManterConectado(e.target.checked)} />
+              Manter conectado por 30 dias
+            </label>
             {erro && <p className="aviso-erro" role="alert">{erro}</p>}
             {mensagem && modo === "login" && <p className="aviso-ok" role="status">{mensagem}</p>}
             <button className="botao primario largo" disabled={ocupado}>
@@ -695,6 +751,10 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
     }
   }
   const trocarSecao = (aba: Secao) => {
+    if (aba === "avisos") {
+      secaoRef.current = "avisos";
+      setAvisos(lerAvisos(avisos));
+    }
     setSecao(aba);
     setMenuAberto(false);
     setErro("");
@@ -707,8 +767,34 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   const grupos = agruparReservas(reservasVisiveis, hoje);
   const naoLidos = avisos.filter((a) => !a.lido).length;
 
+  async function ligarNotificacoes() {
+    setAtivandoPush(true);
+    setErro("");
+    try {
+      setPush(await ativarPush(api));
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setAtivandoPush(false);
+    }
+  }
+
+  async function desligarNotificacoes() {
+    setAtivandoPush(true);
+    try {
+      await desativarPush(api);
+      setPush("desligado");
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setAtivandoPush(false);
+    }
+  }
+
   async function sair() {
     try {
+      // Este aparelho deixa de receber notificações da conta.
+      await desativarPush(api).catch(() => undefined);
       await api("sair", "POST");
       window.location.reload();
     } catch (e) {
@@ -737,9 +823,12 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
     <main className="shell">
       {menuAberto && <button className="menu-sombra" aria-label="Fechar menu" onClick={() => setMenuAberto(false)} />}
       <aside id="menu-cliente" className={`menu ${menuAberto ? "aberto" : ""}`}>
-        <Link href="/" className="marca">
-          <Logo />
-        </Link>
+        <div className="menu-marca">
+          <Link href="/" className="marca">
+            <Logo />
+          </Link>
+          {logado && <Sino naoLidos={naoLidos} abrir={() => trocarSecao("avisos")} />}
+        </div>
         <nav className="menu-links" aria-label="Menu do cliente">
           {abas.map((aba) => (
             <button key={aba} className={secao === aba ? "ativo" : ""} aria-current={secao === aba ? "page" : undefined} onClick={() => trocarSecao(aba)}>
@@ -778,6 +867,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
             <span />
           </button>
           <strong>{titulos[secao]}</strong>
+          {logado && <Sino naoLidos={naoLidos} abrir={() => trocarSecao("avisos")} />}
           <Logo className="logo-topo" />
         </header>
 
@@ -854,50 +944,104 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
           )}
 
           {secao === "servicos" && etapaServico === "detalhes" && servicoAtual && (
-            <section className="detalhe">
-              <button className="voltar" onClick={() => setEtapaServico("lista")}>← Todos os serviços</button>
-              <div className="detalhe-topo">
-                <div>
-                  <h1>{servicoAtual.nome}</h1>
-                  {servicoAtual.descricao && <p>{servicoAtual.descricao}</p>}
+            <section className="servico-pagina">
+              <nav className="trilha" aria-label="Caminho">
+                <button className="link-trilha" onClick={() => setEtapaServico("lista")}>Serviços</button>
+                <span aria-hidden="true">/</span>
+                <span>{servicoAtual.tipoVeiculo === "moto" ? "Moto" : "Carro"}</span>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{servicoAtual.nome}</span>
+              </nav>
+              <div className="servico-grade">
+                <div className="servico-principal">
+                  <header className="servico-cabecalho">
+                    <h1>{servicoAtual.nome}</h1>
+                    <ul className="servico-meta">
+                      <li><Icone n="relogio" />{duracao(servicoAtual.duracaoMinutos)}</li>
+                      <li><Icone n={servicoAtual.tipoVeiculo === "moto" ? "moto" : "carro"} />{servicoAtual.tipoVeiculo === "moto" ? "Para moto" : "Para carro"}</li>
+                      {servicoAtual.precoPromocionalCentavos != null && (
+                        <li className="meta-promocao">Economize {reais(servicoAtual.precoCentavos - servicoAtual.precoPromocionalCentavos)}</li>
+                      )}
+                    </ul>
+                    {servicoAtual.descricao && <p className="servico-descricao">{servicoAtual.descricao}</p>}
+                  </header>
+
+                  {servicoAtual.itens?.length > 0 && (
+                    <section className="servico-bloco">
+                      <h2>O que está incluído</h2>
+                      <ul className="lista-incluido">
+                        {servicoAtual.itens.map((item) => (
+                          <li key={item}><Icone n="check" />{item}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {servicoAtual.produtos?.length > 0 && (
+                    <section className="servico-bloco">
+                      <h2>Produtos utilizados</h2>
+                      <ul className="lista-produtos">
+                        {servicoAtual.produtos.map((produto) => <li key={produto.id}>{produto.nome}</li>)}
+                      </ul>
+                    </section>
+                  )}
+
+                  <section className="servico-bloco">
+                    <h2>Como funciona</h2>
+                    <ol className="passos">
+                      <li><strong>Escolha o horário</strong><span>Veja os horários livres e reserve em poucos toques.</span></li>
+                      <li><strong>Leve o veículo</strong><span>Chegue no horário marcado. Avisamos quando for a sua vez.</span></li>
+                      <li><strong>Acompanhe</strong><span>A situação muda sozinha: próximo da fila, lavando e pronto.</span></li>
+                      <li><strong>Retire</strong><span>Você recebe um aviso assim que a lavagem terminar.</span></li>
+                    </ol>
+                  </section>
+
+                  <section className="servico-bloco">
+                    <h2>Bom saber</h2>
+                    <dl className="bom-saber">
+                      <div><dt>Duração</dt><dd>Cerca de {duracao(servicoAtual.duracaoMinutos)}, contando a partir do início do horário.</dd></div>
+                      <div><dt>Cancelamento</dt><dd>Você pode cancelar pelo app, sem custo, até o horário marcado.</dd></div>
+                      <div><dt>Antes de chegar</dt><dd>Retire objetos de valor do veículo.</dd></div>
+                    </dl>
+                  </section>
+
+                  {(() => {
+                    const outros = servicos.filter((s) => s.id !== servicoAtual.id && (s.tipoVeiculo ?? "carro") === (servicoAtual.tipoVeiculo ?? "carro")).slice(0, 3);
+                    return outros.length > 0 && (
+                      <section className="servico-bloco">
+                        <h2>Outros serviços para {servicoAtual.tipoVeiculo === "moto" ? "moto" : "carro"}</h2>
+                        <ul className="outros-servicos">
+                          {outros.map((s) => (
+                            <li key={s.id}>
+                              <button type="button" onClick={() => { setServico(String(s.id)); setHora(""); window.scrollTo({ top: 0 }); }}>
+                                <span><strong>{s.nome}</strong><small>{duracao(s.duracaoMinutos)}</small></span>
+                                <Preco s={s} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })()}
                 </div>
-                <dl className="detalhe-numeros">
-                  <div>
-                    <dt>Preço</dt>
-                    <dd><Preco s={servicoAtual} /></dd>
+
+                <aside className="reserva-cartao" aria-label="Reservar">
+                  <div className="reserva-cartao-preco">
+                    {servicoAtual.precoPromocionalCentavos != null && <span className="selo-promocao">Promoção</span>}
+                    <Preco s={servicoAtual} />
                   </div>
-                  <div>
-                    <dt>Duração</dt>
-                    <dd>{duracao(servicoAtual.duracaoMinutos)}</dd>
-                  </div>
-                </dl>
+                  <dl>
+                    <div><dt>Duração</dt><dd>{duracao(servicoAtual.duracaoMinutos)}</dd></div>
+                    <div><dt>Veículo</dt><dd>{servicoAtual.tipoVeiculo === "moto" ? "Moto" : "Carro"}</dd></div>
+                  </dl>
+                  <button className="botao primario largo" onClick={querAgendar}>Escolher horário</button>
+                  <p>Cancelamento grátis até o horário marcado.</p>
+                </aside>
               </div>
-              <div className="detalhe-corpo">
-                {servicoAtual.itens?.length > 0 && (
-                  <section className="cartao">
-                    <h2>O que fazemos</h2>
-                    <ul className="lista-check">
-                      {servicoAtual.itens.map((item) => (
-                        <li key={item}><Icone n="check" />{item}</li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                {servicoAtual.produtos?.length > 0 && (
-                  <section className="cartao">
-                    <h2>Produtos utilizados</h2>
-                    <ul className="lista-check">
-                      {servicoAtual.produtos.map((produto) => (
-                        <li key={produto.id}><Icone n="check" />{produto.nome}</li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-              </div>
-              <div className="barra-acao">
+              <div className="barra-acao barra-acao-movel">
                 <div>
                   <strong><Preco s={servicoAtual} /></strong>
-                  <span>{servicoAtual.nome}</span>
+                  <span>{duracao(servicoAtual.duracaoMinutos)}</span>
                 </div>
                 <button className="botao primario" onClick={querAgendar}>Escolher horário</button>
               </div>
@@ -1192,21 +1336,96 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                 <h1>Avisos</h1>
                 <p>Confirmações, lembretes e andamento da lavagem.</p>
               </header>
-              <section className="cartao avisos">
-                {avisos.length === 0 ? (
-                  <div className="vazio">Você verá aqui as atualizações dos seus agendamentos.</div>
-                ) : (
-                  avisos.map((a) => (
-                    <article key={a.id} data-novo={!a.lido || undefined}>
-                      <span className="ponto" aria-hidden="true" />
-                      <div>
-                        <p>{a.mensagem}</p>
-                        <time>{a.criadoEm}</time>
+              {push && push !== "indisponivel" && (
+                <section className="cartao push-cartao">
+                  <div>
+                    <strong>Notificações no celular</strong>
+                    <span>
+                      {push === "ligado" && "Ligadas neste aparelho. Você recebe cada aviso mesmo com o site fechado."}
+                      {push === "desligado" && "Receba no celular quando seu horário for confirmado e quando o carro estiver pronto."}
+                      {push === "bloqueado" && "O navegador bloqueou as notificações deste site. Libere nas configurações do navegador."}
+                      {push === "precisa-instalar" && "No iPhone, toque em Compartilhar e depois em Adicionar à Tela de Início. Abra o SpeedJato por lá e ative aqui."}
+                    </span>
+                  </div>
+                  {push === "desligado" && (
+                    <button className="botao primario" disabled={ativandoPush} onClick={ligarNotificacoes}>
+                      {ativandoPush ? "Ativando…" : "Ativar notificações"}
+                    </button>
+                  )}
+                  {push === "ligado" && (
+                    <button className="botao secundario" disabled={ativandoPush} onClick={desligarNotificacoes}>
+                      Desligar
+                    </button>
+                  )}
+                </section>
+              )}
+              {(() => {
+                const ontem = new Date(`${hoje}T12:00:00Z`);
+                ontem.setUTCDate(ontem.getUTCDate() - 1);
+                const iniciosSemana = new Date(`${hoje}T12:00:00Z`);
+                iniciosSemana.setUTCDate(iniciosSemana.getUTCDate() - 6);
+                const limite7 = iniciosSemana.toISOString().slice(0, 10);
+                const diaDe = (a: Aviso) => a.criadoEm.slice(0, 10);
+                const filtros = [
+                  { id: "hoje", rotulo: "Hoje", lista: avisos.filter((a) => diaDe(a) === hoje) },
+                  { id: "7dias", rotulo: "7 dias", lista: avisos.filter((a) => diaDe(a) >= limite7) },
+                  { id: "todos", rotulo: "Todos", lista: avisos },
+                ] as const;
+                const atual = filtros.find((f) => f.id === periodoAvisos) ?? filtros[0];
+                const grupos: { dia: string; itens: Aviso[] }[] = [];
+                for (const a of atual.lista) {
+                  const dia = diaDe(a);
+                  const grupo = grupos.find((g) => g.dia === dia);
+                  if (grupo) grupo.itens.push(a);
+                  else grupos.push({ dia, itens: [a] });
+                }
+                const tituloDia = (dia: string) =>
+                  dia === hoje ? "Hoje" : dia === ontem.toISOString().slice(0, 10) ? "Ontem" : (() => { const t = dataLonga(dia); return t.charAt(0).toUpperCase() + t.slice(1); })();
+                return (
+                  <>
+                    <div className="filtro-avisos" role="tablist" aria-label="Período dos avisos">
+                      {filtros.map((f) => (
+                        <button key={f.id} type="button" role="tab" aria-selected={periodoAvisos === f.id} onClick={() => setPeriodoAvisos(f.id)}>
+                          {f.rotulo}
+                          <small>{f.lista.length}</small>
+                        </button>
+                      ))}
+                    </div>
+                    {grupos.length === 0 ? (
+                      <div className="vazio avisos-vazio">
+                        {avisos.length === 0
+                          ? "Você verá aqui as atualizações dos seus agendamentos."
+                          : periodoAvisos === "hoje"
+                            ? "Nenhum aviso hoje."
+                            : "Nenhum aviso nos últimos 7 dias."}
+                        {avisos.length > 0 && periodoAvisos !== "todos" && (
+                          <>
+                            {" "}
+                            <button className="link" onClick={() => setPeriodoAvisos("todos")}>Ver todos</button>
+                          </>
+                        )}
                       </div>
-                    </article>
-                  ))
-                )}
-              </section>
+                    ) : (
+                      grupos.map((g) => (
+                        <section key={g.dia} className="avisos-dia" aria-labelledby={`dia-${g.dia}`}>
+                          <h2 id={`dia-${g.dia}`}>{tituloDia(g.dia)}</h2>
+                          <div className="cartao avisos">
+                            {g.itens.map((a) => (
+                              <article key={a.id} data-novo={avisosDestacados.includes(a.id) || undefined}>
+                                <span className="ponto" aria-hidden="true" />
+                                <div>
+                                  <p>{a.mensagem.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1")}</p>
+                                  <time dateTime={a.criadoEm.replace(" ", "T")}>{a.criadoEm.slice(11, 16)}</time>
+                                </div>
+                              </article>
+                            ))}
+                          </div>
+                        </section>
+                      ))
+                    )}
+                  </>
+                );
+              })()}
             </>
           )}
         </div>

@@ -36,6 +36,7 @@ func Registrar(r *gin.Engine, db *sql.DB, local *time.Location) {
 	admin.GET("/resumo", a.resumo)
 	admin.GET("/relatorios", a.relatorios)
 	admin.GET("/cancelamentos", a.cancelamentos)
+	admin.GET("/agendamentos/ultimo", a.ultimoAgendamento)
 	admin.PUT("/agendamentos/:id/lavagem", a.atualizarLavagem)
 	cliente := r.Group("/usuario", auth.Middleware(db), exigirPapel("user"))
 	r.GET("/usuario/servicos", a.servicos)
@@ -48,6 +49,10 @@ func Registrar(r *gin.Engine, db *sql.DB, local *time.Location) {
 	cliente.GET("/agendamentos", a.minhasReservas)
 	cliente.POST("/agendamentos/:id/cancelar", a.cancelarReserva)
 	cliente.GET("/avisos", a.avisos)
+	cliente.POST("/avisos/lidos", a.marcarAvisosLidos)
+	cliente.GET("/push/chave", a.chavePush)
+	cliente.POST("/push", a.inscreverPush)
+	cliente.POST("/push/remover", a.removerPush)
 	cliente.POST("/sair", a.sair)
 	admin.POST("/sair", a.sair)
 }
@@ -412,7 +417,7 @@ func (a api) avisos(c *gin.Context) {
 		falha(c, err)
 		return
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT id,mensagem,to_char(criado_em AT TIME ZONE $2,'YYYY-MM-DD HH24:MI'),lido FROM avisos_cliente WHERE cliente_id=$1 ORDER BY criado_em DESC LIMIT 30`, cliente, a.local.String())
+	rows, err := a.db.QueryContext(ctx, `SELECT id,mensagem,to_char(criado_em AT TIME ZONE $2,'YYYY-MM-DD HH24:MI'),lido FROM avisos_cliente WHERE cliente_id=$1 ORDER BY criado_em DESC LIMIT 100`, cliente, a.local.String())
 	if err != nil {
 		falha(c, err)
 		return
