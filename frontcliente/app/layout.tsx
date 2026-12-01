@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   icons: { apple: "/icone-192.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#121314", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0a1222", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

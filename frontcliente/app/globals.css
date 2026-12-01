@@ -326,7 +326,7 @@ label small{font-size:.82rem}
 .janela-acoes .botao{flex:1 1 180px}
 
 /* Visual sóbrio: cantos retos, cores neutras, sem efeitos */
-:root{--fundo:#f4f4f2;--linha:#dedede;--suave:#5d5f63;--tinta:#141414;--noite:#121314;--noite-2:#222427;--display:var(--font-texto),system-ui,Arial,sans-serif}
+:root{--fundo:#f4f4f2;--linha:#dedede;--suave:#5d5f63;--tinta:#141414;--display:var(--font-texto),system-ui,Arial,sans-serif}
 h1{font-weight:700;letter-spacing:-.025em}
 h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-total strong{font-family:var(--font-texto),system-ui,Arial,sans-serif}
 .preco,.detalhe-numeros dd,.resumo-total strong{font-weight:700}
@@ -338,8 +338,6 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 .servico-duracao{background:#efefec;color:var(--tinta);font-weight:600}
 .status{font-weight:600}
 .vazio{background:#fff;border-style:solid}
-.menu-links button.ativo{background:#fff;color:var(--noite)}
-.menu-links small{background:var(--azul);color:#fff}
 .filtro-tipo{padding:0;gap:0;border-color:var(--linha)}
 .filtro-tipo button{padding:10px 20px}
 .filtro-tipo button+button{border-left:1px solid var(--linha)}
@@ -356,7 +354,7 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 
 /* Sino de avisos ao lado da logo */
 .menu-marca{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:6px}
-.sino{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1px solid #2c2f33;background:transparent;color:#fff}
+.sino{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1px solid #2c3a5a;background:transparent;color:#fff}
 .sino:hover{background:var(--noite-2)}
 .sino svg{width:22px;height:22px}
 .sino small{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;background:#e5341d;color:#fff;font-size:.72rem;font-weight:700;line-height:1}
