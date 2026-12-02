@@ -20,6 +20,8 @@ type Servico = {
   descricao: string;
   itens: string[];
   produtos: { id: number; nome: string }[];
+  // Promoção relâmpago: só as primeiras `vagas` reservas pagam `precoCentavos`.
+  relampago: { id: number; precoCentavos: number; vagas: number; usadas: number } | null;
 };
 type Carro = { id: number; apelido: string; modelo: string; placa: string; cor: string };
 type Reserva = {
@@ -37,6 +39,7 @@ type Reserva = {
   situacaoCliente: string;
   chegou?: boolean;
   canceladoPor?: "cliente" | "admin";
+  relampago?: boolean;
 };
 type Aviso = { id: number; mensagem: string; criadoEm: string; lido: boolean };
 type Secao = "servicos" | "veiculos" | "agendamentos" | "avisos" | "conta";
@@ -63,15 +66,44 @@ async function api<T>(path: string, method = "GET", body?: unknown, signal?: Abo
 }
 
 const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v / 100);
-const precoFinal = (s: Servico) => s.precoPromocionalCentavos ?? s.precoCentavos;
+// A promoção relâmpago vale enquanto houver vaga e for mais barata.
+const relampago = (s: Servico) => {
+  const r = s.relampago;
+  return r && r.usadas < r.vagas && r.precoCentavos < (s.precoPromocionalCentavos ?? s.precoCentavos) ? r : null;
+};
+const vagasRestantes = (r: NonNullable<Servico["relampago"]>) => Math.max(0, r.vagas - r.usadas);
+const precoPromocao = (s: Servico) => relampago(s)?.precoCentavos ?? s.precoPromocionalCentavos;
+const precoFinal = (s: Servico) => precoPromocao(s) ?? s.precoCentavos;
 // Mostra "de R$ 50 por R$ 40" quando o serviço está em promoção.
 function Preco({ s, className }: { s: Servico; className?: string }) {
-  if (s.precoPromocionalCentavos == null) return <span className={className}>{reais(s.precoCentavos)}</span>;
+  const promocao = precoPromocao(s);
+  if (promocao == null) return <span className={className}>{reais(s.precoCentavos)}</span>;
   return (
     <span className={"preco-com-promocao " + (className ?? "")}>
       <s aria-label={"de " + reais(s.precoCentavos)}>{reais(s.precoCentavos)}</s>
-      <span aria-label={"por " + reais(s.precoPromocionalCentavos)}>{reais(s.precoPromocionalCentavos)}</span>
+      <span aria-label={"por " + reais(promocao)}>{reais(promocao)}</span>
     </span>
+  );
+}
+function SeloPromocao({ s }: { s: Servico }) {
+  if (relampago(s)) return <span className="selo-promocao selo-relampago">⚡ Relâmpago</span>;
+  return s.precoPromocionalCentavos != null ? <span className="selo-promocao">Promoção</span> : null;
+}
+// Barra com quantas vagas da promoção relâmpago ainda restam.
+function VagasRelampago({ s }: { s: Servico }) {
+  const r = relampago(s);
+  if (!r) return null;
+  const restantes = vagasRestantes(r);
+  return (
+    <div className="vagas-relampago">
+      <p>
+        <strong>{restantes === 1 ? "Resta 1 vaga" : `Restam ${restantes} vagas`}</strong> de {r.vagas}
+      </p>
+      <div className="vagas-barra" role="progressbar" aria-valuemin={0} aria-valuemax={r.vagas} aria-valuenow={r.usadas} aria-label="Vagas da promoção já usadas">
+        <span style={{ width: `${(r.usadas / r.vagas) * 100}%` }} />
+      </div>
+      <small>Só as {r.vagas} primeiras pessoas que agendarem pagam {reais(r.precoCentavos)}.</small>
+    </div>
   );
 }
 const diaUtc = (iso: string) => new Date(`${iso}T12:00:00Z`);
@@ -326,6 +358,10 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   const [erroCancelamento, setErroCancelamento] = useState("");
   const [avisosDestacados, setAvisosDestacados] = useState<number[]>([]);
   const secaoRef = useRef<Secao>("servicos");
+  // Trava contra cliques repetidos em "Confirmar agendamento". O ref vale na
+  // hora; o estado só muda no próximo render.
+  const agendandoRef = useRef(false);
+  const [agendando, setAgendando] = useState(false);
   // Ao ver os avisos, marca todos como lidos e o sino volta a zero.
   const lerAvisos = (lista: Aviso[]) => {
     const novos = lista.filter((a) => !a.lido).map((a) => a.id);
@@ -584,14 +620,28 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   }
 
   async function agendar() {
+    if (agendandoRef.current) return;
+    agendandoRef.current = true;
+    setAgendando(true);
     setErro("");
     try {
+      const esperavaRelampago = servicoAtual ? relampago(servicoAtual) != null : false;
       const reserva = await api<Reserva>("agendamentos", "POST", { servicoId: Number(servico), veiculoId: Number(veiculo), data, inicio: hora });
-      setReservas([reserva, ...reservas]);
+      // Um reenvio do mesmo pedido devolve a reserva já criada: não duplica na lista.
+      setReservas((atuais) => [reserva, ...atuais.filter((r) => r.id !== reserva.id)]);
       setSecao("agendamentos");
-      setMensagem("Horário reservado com sucesso.");
+      setMensagem(
+        reserva.relampago
+          ? `Horário reservado. Você garantiu a promoção relâmpago por ${reais(reserva.precoCentavos)}!`
+          : esperavaRelampago
+            ? `Horário reservado. As vagas da promoção relâmpago acabaram antes da sua reserva; o valor ficou ${reais(reserva.precoCentavos)}.`
+            : "Horário reservado com sucesso.",
+      );
     } catch (e) {
       setErro((e as Error).message);
+    } finally {
+      agendandoRef.current = false;
+      setAgendando(false);
     }
   }
 
@@ -903,6 +953,45 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                   </button>
                 )}
               </section>
+              {(() => {
+                const emRelampago = servicos.filter((s) => relampago(s));
+                return emRelampago.length > 0 && (
+                  <section className="faixa-relampago" aria-labelledby="titulo-relampago">
+                    <header>
+                      <span className="raio" aria-hidden="true">⚡</span>
+                      <div>
+                        <h2 id="titulo-relampago">Promoção relâmpago</h2>
+                        <p>Só as primeiras pessoas que agendarem pagam o preço especial. Garanta a sua vaga.</p>
+                      </div>
+                    </header>
+                    <div className="faixa-relampago-lista">
+                      {emRelampago.map((s) => {
+                        return (
+                          <button
+                            type="button"
+                            key={s.id}
+                            className="cartao-relampago"
+                            onClick={() => {
+                              setTipoVeiculo(s.tipoVeiculo ?? "carro");
+                              setServico(String(s.id));
+                              setHora("");
+                              setEtapaServico("detalhes");
+                            }}
+                          >
+                            <span className="cartao-relampago-topo">
+                              <strong>{s.nome}</strong>
+                              <small>{s.tipoVeiculo === "moto" ? "Moto" : "Carro"}</small>
+                            </span>
+                            <Preco s={s} className="preco" />
+                            <VagasRelampago s={s} />
+                            <span className="servico-abrir">Quero essa vaga →</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })()}
               <div className="filtro-tipo" role="radiogroup" aria-label="Tipo de veículo">
                 {tiposVeiculo.map((t) => (
                   <button
@@ -933,7 +1022,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                     <button
                       type="button"
                       key={s.id}
-                      className={"servico-card" + (s.precoPromocionalCentavos != null ? " em-promocao" : "")}
+                      className={"servico-card" + (precoPromocao(s) != null ? " em-promocao" : "")}
                       onClick={() => {
                         setServico(String(s.id));
                         setHora("");
@@ -944,7 +1033,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                         <Icone n="relogio" />
                         {duracao(s.duracaoMinutos)}
                       </span>
-                      {s.precoPromocionalCentavos != null && <span className="selo-promocao">Promoção</span>}
+                      <SeloPromocao s={s} />
                       <strong className="servico-nome">{s.nome}</strong>
                       {s.descricao && <span className="servico-resumo">{s.descricao}</span>}
                       <span className="servico-rodape">
@@ -974,8 +1063,8 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                     <ul className="servico-meta">
                       <li><Icone n="relogio" />{duracao(servicoAtual.duracaoMinutos)}</li>
                       <li><Icone n={servicoAtual.tipoVeiculo === "moto" ? "moto" : "carro"} />{servicoAtual.tipoVeiculo === "moto" ? "Para moto" : "Para carro"}</li>
-                      {servicoAtual.precoPromocionalCentavos != null && (
-                        <li className="meta-promocao">Economize {reais(servicoAtual.precoCentavos - servicoAtual.precoPromocionalCentavos)}</li>
+                      {precoPromocao(servicoAtual) != null && (
+                        <li className="meta-promocao">Economize {reais(servicoAtual.precoCentavos - precoFinal(servicoAtual))}</li>
                       )}
                     </ul>
                     {servicoAtual.descricao && <p className="servico-descricao">{servicoAtual.descricao}</p>}
@@ -1042,9 +1131,10 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
 
                 <aside className="reserva-cartao" aria-label="Reservar">
                   <div className="reserva-cartao-preco">
-                    {servicoAtual.precoPromocionalCentavos != null && <span className="selo-promocao">Promoção</span>}
+                    <SeloPromocao s={servicoAtual} />
                     <Preco s={servicoAtual} />
                   </div>
+                  <VagasRelampago s={servicoAtual} />
                   <dl>
                     <div><dt>Duração</dt><dd>{duracao(servicoAtual.duracaoMinutos)}</dd></div>
                     <div><dt>Veículo</dt><dd>{servicoAtual.tipoVeiculo === "moto" ? "Moto" : "Carro"}</dd></div>
@@ -1132,8 +1222,11 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                       <div><dt>Duração</dt><dd>{duracao(servicoAtual.duracaoMinutos)}</dd></div>
                     </dl>
                     <p className="resumo-total"><span>Total</span><strong>{reais(precoFinal(servicoAtual))}</strong></p>
-                    <button className="botao primario largo" disabled={!veiculo || !data || !hora} onClick={agendar}>
-                      Confirmar agendamento
+                    {relampago(servicoAtual) && (
+                      <small className="aviso-relampago">⚡ Preço relâmpago válido só se ainda houver vaga quando você confirmar.</small>
+                    )}
+                    <button className="botao primario largo" disabled={!veiculo || !data || !hora || agendando} aria-busy={agendando} onClick={agendar}>
+                      {agendando ? "Confirmando…" : "Confirmar agendamento"}
                     </button>
                     <small className="suave">O pagamento é feito no lava-jato.</small>
                   </aside>

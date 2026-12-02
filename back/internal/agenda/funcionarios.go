@@ -23,9 +23,10 @@ const (
 	abaServicos  = "servicos"
 	abaConfig    = "config"
 	abaEstoque   = "estoque"
+	abaPromocoes = "promocoes"
 )
 
-var abasDoPainel = []string{abaAgenda, abaHistorico, abaVisao, abaServicos, abaConfig, abaEstoque}
+var abasDoPainel = []string{abaAgenda, abaHistorico, abaVisao, abaServicos, abaConfig, abaEstoque, abaPromocoes}
 
 func exigirEquipe() gin.HandlerFunc {
 	return func(c *gin.Context) {

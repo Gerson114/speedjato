@@ -50,11 +50,7 @@ func Novo(ctx context.Context, db *sql.DB) (*gin.Engine, error) {
 	if err := r.SetTrustedProxies(proxies); err != nil {
 		return nil, err
 	}
-	r.Use(func(c *gin.Context) {
-		inicio := time.Now()
-		c.Next()
-		slog.Info("requisição HTTP", "rota", c.FullPath(), "status", c.Writer.Status(), "duracao_ms", time.Since(inicio).Milliseconds())
-	})
+	r.Use(registrarRequisicao)
 	r.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, _ any) {
 		slog.Error("panic recuperado na requisição", "rota", c.FullPath())
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Erro interno do servidor"})
@@ -77,7 +73,42 @@ func Novo(ctx context.Context, db *sql.DB) (*gin.Engine, error) {
 	if err := SetupRoutes(ctx, r, db); err != nil {
 		return nil, err
 	}
+	r.HandleMethodNotAllowed = true
+	r.NoRoute(func(c *gin.Context) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Rota não encontrada"})
+	})
+	r.NoMethod(func(c *gin.Context) {
+		c.JSON(http.StatusMethodNotAllowed, gin.H{"error": "Método não permitido nesta rota"})
+	})
 	return r, nil
+}
+
+// registrarRequisicao grava uma linha por requisição. O healthcheck do
+// Docker roda a cada 15 s e só aparece no log quando falha.
+func registrarRequisicao(c *gin.Context) {
+	inicio := time.Now()
+	c.Next()
+	status := c.Writer.Status()
+	rota := c.FullPath()
+	if rota == "/readyz" && status < 400 {
+		return
+	}
+	if rota == "" {
+		// Rota inexistente: o caminho ajuda a achar links quebrados.
+		caminho := c.Request.URL.Path
+		if len(caminho) > 200 {
+			caminho = caminho[:200] + "…"
+		}
+		rota = "(sem rota) " + caminho
+	}
+	nivel := slog.LevelInfo
+	switch {
+	case status >= 500:
+		nivel = slog.LevelError
+	case status >= 400 && status != http.StatusUnauthorized:
+		nivel = slog.LevelWarn
+	}
+	slog.Log(c.Request.Context(), nivel, "requisição HTTP", "metodo", c.Request.Method, "rota", rota, "status", status, "duracao_ms", time.Since(inicio).Milliseconds())
 }
 
 // SetupRoutes é o ponto de registro das novas rotas do Lava.

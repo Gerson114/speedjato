@@ -40,6 +40,9 @@ func Registrar(r *gin.Engine, db *sql.DB, local *time.Location) {
 	admin.PUT("/agendamentos/:id/status", exigirAba(abaAgenda), a.atualizarStatus)
 	admin.PUT("/agendamentos/:id/lavagem", exigirAba(abaAgenda), a.atualizarLavagem)
 	admin.GET("/agendamentos/ultimo", exigirAba(abaAgenda), a.ultimoAgendamento)
+	admin.GET("/promocoes", exigirAba(abaPromocoes), a.promocoes)
+	admin.POST("/promocoes", exigirAba(abaPromocoes), a.criarPromocao)
+	admin.POST("/promocoes/:id/encerrar", exigirAba(abaPromocoes), a.encerrarPromocao)
 	admin.GET("/resumo", exigirAba(abaVisao), a.resumo)
 	admin.GET("/relatorios", exigirAba(abaVisao), a.relatorios)
 	admin.GET("/cancelamentos", exigirAba(abaVisao), a.cancelamentos)
@@ -121,14 +124,22 @@ func (a api) salvarConfiguracao(c *gin.Context) {
 }
 
 const consultaServicos = `SELECT s.id,s.nome,s.duracao,s.preco_centavos,s.tipo_veiculo,s.preco_promocional_centavos,s.descricao,s.itens,
- COALESCE((SELECT json_agg(json_build_object('id',p.id,'nome',p.nome) ORDER BY p.nome,p.id) FROM servico_produtos sp JOIN estoque_produtos p ON p.id=sp.produto_id WHERE sp.servico_id=s.id),'[]'::json)
+ COALESCE((SELECT json_agg(json_build_object('id',p.id,'nome',p.nome) ORDER BY p.nome,p.id) FROM servico_produtos sp JOIN estoque_produtos p ON p.id=sp.produto_id WHERE sp.servico_id=s.id),'[]'::json),
+ (SELECT json_build_object('id',pr.id,'precoCentavos',pr.preco_centavos,'vagas',pr.vagas,
+   'usadas',(SELECT count(*) FROM agendamentos ag WHERE ag.promocao_relampago_id=pr.id AND ag.status <> 'cancelado'))
+   FROM promocoes_relampago pr WHERE pr.servico_id=s.id AND pr.ativa)
  FROM agenda_servicos s`
 
 func lerServicoDoCatalogo(row interface{ Scan(...any) error }) (Servico, error) {
 	var s Servico
-	var produtos []byte
-	if err := row.Scan(&s.ID, &s.Nome, &s.Duracao, &s.PrecoCentavos, &s.TipoVeiculo, &s.PrecoPromocionalCentavos, &s.Descricao, pq.Array(&s.Itens), &produtos); err != nil {
+	var produtos, relampago []byte
+	if err := row.Scan(&s.ID, &s.Nome, &s.Duracao, &s.PrecoCentavos, &s.TipoVeiculo, &s.PrecoPromocionalCentavos, &s.Descricao, pq.Array(&s.Itens), &produtos, &relampago); err != nil {
 		return s, err
+	}
+	if relampago != nil {
+		if err := json.Unmarshal(relampago, &s.Relampago); err != nil {
+			return s, err
+		}
 	}
 	if err := json.Unmarshal(produtos, &s.Produtos); err != nil {
 		return s, err
@@ -182,6 +193,10 @@ func (a api) excluirServico(c *gin.Context) {
 		return
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM servico_produtos WHERE servico_id=$1", id); err != nil {
+		falha(c, err)
+		return
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE promocoes_relampago SET ativa=false, encerrada_em=now() WHERE servico_id=$1 AND ativa", id); err != nil {
 		falha(c, err)
 		return
 	}

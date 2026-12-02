@@ -571,3 +571,34 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 @media(max-width:600px){.funcionario-acoes{justify-content:stretch}.funcionario-acoes button{flex:1}}
 .funcionario .abas-funcionario label,.funcionario label.funcionario-ativo{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:9px;text-align:left;font-weight:500;margin:0}
 @media(max-width:600px){.abas-funcionario{grid-template-columns:1fr 1fr}}
+/* Promoção relâmpago */
+.promocoes .promocao-form{display:grid;gap:16px;padding:20px;margin-bottom:24px;background:#fff;border:1px solid var(--linha)}
+.promocao-campos{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.promocao-campos label{display:grid;gap:6px;font-weight:600;font-size:.88rem}
+.promocao-campos small{font-weight:400;color:var(--suave)}
+.promocao-alerta{background:#fff7e0;border:1px solid #f0d27a;padding:10px 12px;font-size:.9rem}
+.promocao-secao{margin:8px 0 12px}
+.lista-promocoes{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));margin-bottom:24px}
+.promocao{display:grid;gap:12px;padding:20px;background:#fff;border:1px solid var(--linha)}
+.promocao[data-ativa=true]{border-left:4px solid #f5b700}
+.promocao[data-ativa=false]{opacity:.75}
+.promocao-status{font-weight:700;font-size:.85rem;white-space:nowrap}
+.promocao-barra{height:8px;background:var(--linha);overflow:hidden}
+.promocao-barra span{display:block;height:100%;background:#f5b700;transition:width .3s}
+.promocao-contagem{font-size:.9rem;color:var(--suave)}
+.promocao-ganhadores{display:grid;gap:6px;margin:0;padding-left:20px;font-size:.9rem}
+.promocao-ganhadores li span{display:block;color:var(--suave);font-size:.82rem}
+/* Telas de erro (404 e falhas) */
+.tela-erro{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0%,#1c2b44 0%,#0a1222 70%);color:#fff;text-align:center}
+.tela-erro-caixa{display:grid;justify-items:center;gap:14px;max-width:480px}
+.tela-erro-logo{width:160px;height:auto;margin-bottom:8px}
+.tela-erro-codigo{font-size:clamp(5rem,20vw,9rem);font-weight:800;line-height:1;letter-spacing:-.06em;background:linear-gradient(180deg,#fff 0%,#7f9cc4 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tela-erro h1{font-size:clamp(1.6rem,5vw,2.2rem);color:#fff}
+.tela-erro-texto{color:#c3cede;font-size:1.02rem}
+.tela-erro-acoes{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
+.tela-erro-botao{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1px solid #fff;background:#fff;color:#0a1222;font-weight:650;text-decoration:none;cursor:pointer}
+.tela-erro-botao:hover{background:#dfe7f2}
+.tela-erro-botao.secundario-erro{background:transparent;color:#fff}
+.tela-erro-botao.secundario-erro:hover{background:rgba(255,255,255,.1)}
+.tela-erro-botao:focus-visible{outline:3px solid #7f9cc4;outline-offset:3px}
+.tela-erro-digest{flex-basis:100%;color:#8494aa;font-size:.8rem}

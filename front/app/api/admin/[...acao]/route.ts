@@ -39,6 +39,8 @@ async function encaminhar(req: NextRequest, context: Context) {
     (path === "relatorios" && method === "GET") ||
     (path === "cancelamentos" && method === "GET") ||
     (path === "eu" && method === "GET") ||
+    (path === "promocoes" && ["GET", "POST"].includes(method)) ||
+    (/^promocoes\/[1-9]\d*\/encerrar$/.test(path) && method === "POST") ||
     (path === "funcionarios" && ["GET", "POST"].includes(method)) ||
     (/^funcionarios\/[1-9]\d*$/.test(path) && ["PUT", "DELETE"].includes(method));
   if (!permitido)
@@ -130,7 +132,10 @@ async function encaminhar(req: NextRequest, context: Context) {
       }
     } else if (upstream.status === 401) response.cookies.delete("admin_token");
     return response;
-  } catch {
+  } catch (erro) {
+    // O navegador cancelou o pedido: não é falha da API.
+    if (!req.signal.aborted)
+      console.error(JSON.stringify({ nivel: "erro", msg: "falha ao encaminhar para a API", rota: "/admin/" + path, metodo: method, erro: String(erro) }));
     return NextResponse.json(
       { error: "A API do lava-jato está indisponível. Tente novamente." },
       { status: 503 },

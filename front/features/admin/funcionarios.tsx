@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { acompanhar } from "../acompanhar";
 import { mensagem, type Requisitar } from "./base";
 
-export type AbaPainel = "agenda" | "historico" | "visao" | "servicos" | "config" | "estoque";
+export type AbaPainel = "agenda" | "historico" | "visao" | "servicos" | "config" | "estoque" | "promocoes";
 
 // Nomes das abas como aparecem no menu.
 export const abasLiberaveis: { id: AbaPainel; rotulo: string }[] = [
@@ -13,6 +13,7 @@ export const abasLiberaveis: { id: AbaPainel; rotulo: string }[] = [
   { id: "servicos", rotulo: "Serviços" },
   { id: "config", rotulo: "Funcionamento" },
   { id: "estoque", rotulo: "Estoque" },
+  { id: "promocoes", rotulo: "Promoção relâmpago" },
 ];
 
 type Funcionario = { id: number; nome: string; email: string; abas: AbaPainel[]; ativo: boolean };

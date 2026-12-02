@@ -432,3 +432,38 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 .avisos-dia h2{margin-bottom:10px;font-size:1rem;font-weight:600}
 .avisos-vazio{max-width:760px}
 @media(max-width:520px){.filtro-avisos{display:flex}.filtro-avisos button{flex:1;justify-content:center;padding:0 10px}}
+/* Promoção relâmpago */
+.faixa-relampago{margin-bottom:28px;padding:clamp(18px,3vw,28px);background:linear-gradient(120deg,#111820 0%,#1c2b44 100%);color:#fff}
+.faixa-relampago header{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.faixa-relampago .raio{display:grid;place-items:center;width:48px;height:48px;flex:none;background:#f5b700;color:#111820;font-size:1.6rem;animation:pulso-relampago 1.6s ease-in-out infinite}
+.faixa-relampago h2{font-size:clamp(1.3rem,3vw,1.7rem);color:#fff}
+.faixa-relampago header p{margin-top:4px;color:#cfd7e4;font-size:.95rem}
+.faixa-relampago-lista{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.cartao-relampago{display:grid;gap:10px;text-align:left;padding:16px;background:#fff;color:#111820;border:0;border-top:4px solid #f5b700}
+.cartao-relampago:hover{transform:translateY(-2px);transition:transform .15s}
+.cartao-relampago-topo{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cartao-relampago-topo small{color:#58616d;font-size:.8rem}
+.cartao-relampago .preco{font-size:1.4rem;font-weight:700}
+.selo-relampago{background:#fff3c4;color:#7a5600}
+.vagas-relampago{display:grid;gap:6px;margin:10px 0}
+.vagas-relampago p{font-size:.92rem}
+.vagas-relampago small{color:#58616d;font-size:.8rem}
+.vagas-barra{height:8px;background:#e6e9ee;overflow:hidden}
+.vagas-barra span{display:block;height:100%;background:#f5b700;transition:width .3s}
+.aviso-relampago{display:block;margin:-4px 0 12px;color:#7a5600;font-size:.82rem}
+@keyframes pulso-relampago{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.faixa-relampago .raio{animation:none}.cartao-relampago:hover{transform:none}}
+/* Telas de erro (404 e falhas) */
+.tela-erro{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0%,#1c2b44 0%,#0a1222 70%);color:#fff;text-align:center}
+.tela-erro-caixa{display:grid;justify-items:center;gap:14px;max-width:480px}
+.tela-erro-logo{width:160px;height:auto;margin-bottom:8px}
+.tela-erro-codigo{font-size:clamp(5rem,20vw,9rem);font-weight:800;line-height:1;letter-spacing:-.06em;background:linear-gradient(180deg,#fff 0%,#7f9cc4 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tela-erro h1{font-size:clamp(1.6rem,5vw,2.2rem);color:#fff}
+.tela-erro-texto{color:#c3cede;font-size:1.02rem}
+.tela-erro-acoes{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
+.tela-erro-botao{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1px solid #fff;background:#fff;color:#0a1222;font-weight:650;text-decoration:none;cursor:pointer}
+.tela-erro-botao:hover{background:#dfe7f2}
+.tela-erro-botao.secundario-erro{background:transparent;color:#fff}
+.tela-erro-botao.secundario-erro:hover{background:rgba(255,255,255,.1)}
+.tela-erro-botao:focus-visible{outline:3px solid #7f9cc4;outline-offset:3px}
+.tela-erro-digest{flex-basis:100%;color:#8494aa;font-size:.8rem}

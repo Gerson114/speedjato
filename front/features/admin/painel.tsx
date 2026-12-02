@@ -19,6 +19,7 @@ import { AgendarBalcao } from "./agenda/agendar-balcao";
 import { Cancelados } from "./cancelados";
 import { AlertaNovos } from "./alerta";
 import Funcionarios, { type AbaPainel } from "./funcionarios";
+import Promocoes from "./promocoes";
 
 function Login({ entrar }: { entrar: () => void }) {
   const [mostrar, setMostrar] = useState(false);
@@ -315,6 +316,7 @@ const abas = [
   { id: "servicos", rotulo: "Serviços", icone: "servicos" },
   { id: "config", rotulo: "Funcionamento", icone: "config" },
   { id: "estoque", rotulo: "Estoque", icone: "estoque" },
+  { id: "promocoes", rotulo: "Relâmpago", icone: "raio" },
   { id: "funcionarios", rotulo: "Funcionários", icone: "equipe" },
 ] as const;
 type IdAba = (typeof abas)[number]["id"];
@@ -446,6 +448,7 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
         {aba === "servicos" && <Servicos requisitar={requisitar} />}
         {aba === "config" && <Funcionamento requisitar={requisitar} />}
         {aba === "estoque" && <Estoque requisitar={requisitar} />}
+        {aba === "promocoes" && <Promocoes requisitar={requisitar} />}
         {aba === "funcionarios" && <Funcionarios requisitar={requisitar} />}
         {conta && permitidas.length === 0 && (
           <div className="quadro vazio-funcionarios">

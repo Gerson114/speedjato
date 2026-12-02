@@ -27,6 +27,16 @@ type Servico struct {
 	TipoVeiculo string `json:"tipoVeiculo"`
 	// PrecoPromocionalCentavos, quando presente, substitui o preço na reserva.
 	PrecoPromocionalCentavos *int64 `json:"precoPromocionalCentavos"`
+	// Relampago é a promoção relâmpago ativa do serviço, se houver.
+	Relampago *Relampago `json:"relampago"`
+}
+
+// Relampago resume uma promoção relâmpago para o catálogo.
+type Relampago struct {
+	ID            int64 `json:"id"`
+	PrecoCentavos int64 `json:"precoCentavos"`
+	Vagas         int   `json:"vagas"`
+	Usadas        int   `json:"usadas"`
 }
 
 // PrecoCobrado retorna o preço promocional, se houver, ou o preço normal.
@@ -57,6 +67,8 @@ type Reserva struct {
 	// CanceladoPor é "cliente" ou "admin" quando a reserva foi cancelada.
 	CanceladoPor       string `json:"canceladoPor,omitempty"`
 	MotivoCancelamento string `json:"motivoCancelamento,omitempty"`
+	// Relampago indica que a reserva ganhou o preço da promoção relâmpago.
+	Relampago bool `json:"relampago,omitempty"`
 }
 
 type api struct {
@@ -123,15 +135,16 @@ func reservasDoDia(ctx context.Context, tx *sql.Tx, dia time.Time) ([]periodo, e
 var (
 	errOcupado        = errors.New("Horário indisponível")
 	errVeiculoOcupado = errors.New("Este veículo já tem um agendamento nesse horário")
-	errLimiteReservas = errors.New("Você já tem muitos agendamentos em aberto. Cancele um ou aguarde o atendimento para marcar outro.")
+	errLimiteReservas = errors.New("Você já tem um agendamento em aberto. Cada cliente lava 1 carro ou 1 moto por vez: cancele o atual ou aguarde a lavagem terminar para marcar outro.")
 	errDataDistante   = errors.New("Escolha uma data entre hoje e os próximos 90 dias")
 )
 
 const (
 	// diasAntecedencia limita até quando a agenda aceita reservas.
 	diasAntecedencia = 90
-	// reservasAbertasPorCliente impede que uma só conta ocupe a agenda inteira.
-	reservasAbertasPorCliente = 5
+	// reservasAbertasPorCliente: cada cliente lava 1 carro ou 1 moto por vez.
+	// O agendamento pelo balcão (feito pela equipe) não tem esse limite.
+	reservasAbertasPorCliente = 1
 )
 
 func (a api) confirmar(ctx context.Context, cliente, servicoID int, veiculoID int64, dia time.Time, hora string) (Reserva, bool, error) {
@@ -177,9 +190,9 @@ func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoI
 	r = Reserva{ServicoID: s.ID, Data: data, Inicio: hora, Veiculo: veiculo, PrecoCentavos: s.PrecoCobrado()}
 	var fim int
 	var status string
-	err = tx.QueryRowContext(ctx, `SELECT id, nome_servico, fim, status, lavagem_status, preco_centavos FROM agendamentos
+	err = tx.QueryRowContext(ctx, `SELECT id, nome_servico, fim, status, lavagem_status, preco_centavos, promocao_relampago_id IS NOT NULL FROM agendamentos
 		WHERE cliente_id=$1 AND servico_id=$2 AND veiculo_id=$3 AND dia=$4 AND inicio=$5 AND status <> 'cancelado'`,
-		cliente, s.ID, veiculoID, data, inicio).Scan(&r.ID, &r.Servico, &fim, &status, &r.LavagemStatus, &r.PrecoCentavos)
+		cliente, s.ID, veiculoID, data, inicio).Scan(&r.ID, &r.Servico, &fim, &status, &r.LavagemStatus, &r.PrecoCentavos, &r.Relampago)
 	if err == nil {
 		r.Fim = relogio(fim)
 		r.Veiculo = veiculo
@@ -222,17 +235,30 @@ func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoI
 		}
 	}
 	r.Servico, r.Fim = s.Nome, relogio(fim)
-	err = tx.QueryRowContext(ctx, `INSERT INTO agendamentos
- (cliente_id,servico_id,veiculo_id,veiculo,preco_centavos,nome_servico,dia,inicio,fim,status,lavagem_status)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pendente','aguardando') RETURNING id`,
-		cliente, s.ID, veiculoID, veiculo, s.PrecoCobrado(), s.Nome, data, inicio, fim).Scan(&r.ID)
-	r.Status = "pendente"
-	r.LavagemStatus = "aguardando"
-	r.PrecoCentavos = s.PrecoCobrado()
+	preco := s.PrecoCobrado()
+	promocao, precoRelampago, err := vagaRelampago(ctx, tx, s.ID, preco)
 	if err != nil {
 		return r, false, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO avisos_cliente(cliente_id,agendamento_id,tipo,mensagem) VALUES($1,$2,'agendamento_recebido',$3) ON CONFLICT DO NOTHING`, cliente, r.ID, "Recebemos seu pedido de agendamento para "+data+" às "+hora+". Ele aguarda confirmação do lava-jato.")
+	if promocao.Valid {
+		preco = precoRelampago
+		r.Relampago = true
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO agendamentos
+ (cliente_id,servico_id,veiculo_id,veiculo,preco_centavos,nome_servico,dia,inicio,fim,status,lavagem_status,promocao_relampago_id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pendente','aguardando',$10) RETURNING id`,
+		cliente, s.ID, veiculoID, veiculo, preco, s.Nome, data, inicio, fim, promocao).Scan(&r.ID)
+	r.Status = "pendente"
+	r.LavagemStatus = "aguardando"
+	r.PrecoCentavos = preco
+	if err != nil {
+		return r, false, err
+	}
+	aviso := "Recebemos seu pedido de agendamento para " + data + " às " + hora + ". Ele aguarda confirmação do lava-jato."
+	if r.Relampago {
+		aviso += " Você garantiu a promoção relâmpago!"
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO avisos_cliente(cliente_id,agendamento_id,tipo,mensagem) VALUES($1,$2,'agendamento_recebido',$3) ON CONFLICT DO NOTHING`, cliente, r.ID, aviso)
 	if err != nil {
 		return r, false, err
 	}
