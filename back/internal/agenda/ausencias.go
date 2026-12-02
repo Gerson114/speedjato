@@ -41,7 +41,8 @@ func ProcessarAusencias(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
-	result, err := tx.ExecContext(ctx, `UPDATE agendamentos SET status='cancelado'
+	result, err := tx.ExecContext(ctx, `UPDATE agendamentos SET status='cancelado', cancelado_por='admin', cancelado_em=now(),
+		motivo_cancelamento='Não compareceu dentro da tolerância'
 		WHERE id=$1 AND status='confirmado' AND NOT chegou AND lavagem_status='aguardando'`, id)
 	if err != nil {
 		return err

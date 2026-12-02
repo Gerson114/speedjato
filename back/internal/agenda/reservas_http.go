@@ -18,6 +18,14 @@ import (
 )
 
 func (a api) reservasDoDia(c *gin.Context) {
+	aba := abaAgenda
+	if c.Query("visao") == "historico" {
+		aba = abaHistorico
+	}
+	if !temAba(c, aba) {
+		negarAba(c)
+		return
+	}
 	if c.Query("visao") == "historico" {
 		filtro := "WHERE (a.status='cancelado' OR a.lavagem_status='concluida')"
 		switch c.Query("categoria") {
@@ -190,6 +198,10 @@ func (a api) agendar(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "Informe data (AAAA-MM-DD) e início (HH:MM)"})
 		return
 	}
+	if !a.dataPermitida(dia) {
+		c.JSON(400, gin.H{"error": errDataDistante.Error()})
+		return
+	}
 	reserva, nova, err := a.confirmar(c.Request.Context(), c.GetInt(auth.ContextUserID), pedido.ServicoID, pedido.VeiculoID, dia, pedido.Inicio)
 	if err != nil {
 		falha(c, err)
@@ -233,6 +245,10 @@ func (a api) agendarBalcao(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "Data ou horário inválido"})
 		return
 	}
+	if !a.dataPermitida(dia) {
+		c.JSON(400, gin.H{"error": errDataDistante.Error()})
+		return
+	}
 	ctx := c.Request.Context()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -271,7 +287,7 @@ func (a api) agendarBalcao(c *gin.Context) {
 		falha(c, err)
 		return
 	}
-	reserva, _, err := a.finalizarReserva(ctx, tx, cliente, p.ServicoID, veiculo, dia, p.Inicio)
+	reserva, _, err := a.finalizarReserva(ctx, tx, cliente, p.ServicoID, veiculo, dia, p.Inicio, false)
 	if err != nil {
 		falha(c, err)
 		return

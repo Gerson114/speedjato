@@ -79,7 +79,7 @@ func ValidarToken(tokenString string) (*Claims, error) {
 		return nil, err
 	}
 	if !token.Valid || claims.UserID <= 0 || claims.SessaoVersao <= 0 || claims.IssuedAt == nil ||
-		(claims.Role != "user" && claims.Role != RoleAdmin) {
+		(claims.Role != "user" && claims.Role != RoleAdmin && claims.Role != RoleFuncionario) {
 		return nil, errors.New("token inválido")
 	}
 

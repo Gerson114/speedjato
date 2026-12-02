@@ -66,13 +66,13 @@ func Login(c *gin.Context, db *sql.DB) {
 		return
 	}
 
-	if c.Query("painel") == "admin" && cred.Role != auth.RoleAdmin {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Esta conta não é de administrador"})
+	if c.Query("painel") == "admin" && !auth.EhEquipe(cred.Role) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Esta conta não é da equipe do lava-jato"})
 		return
 	}
 
-	if c.Query("painel") != "admin" && cred.Role == auth.RoleAdmin {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Esta conta é de administrador. Use o painel administrativo ou entre com uma conta de cliente."})
+	if c.Query("painel") != "admin" && auth.EhEquipe(cred.Role) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Esta conta é da equipe. Use o painel administrativo ou entre com uma conta de cliente."})
 		return
 	}
 

@@ -16,28 +16,38 @@ import (
 // Registrar compartilha a agenda do estabelecimento entre os dois painéis.
 func Registrar(r *gin.Engine, db *sql.DB, local *time.Location) {
 	a := api{db: db, local: local}
-	admin := r.Group("/admin", auth.Middleware(db), exigirPapel(auth.RoleAdmin))
-	admin.GET("/agenda/configuracao", a.configuracao)
-	admin.PUT("/agenda/configuracao", a.salvarConfiguracao)
+	// Equipe = administrador e funcionários. Cada rota exige a aba do painel
+	// que a usa; o administrador passa em todas.
+	admin := r.Group("/admin", auth.Middleware(db), exigirEquipe())
+	admin.GET("/eu", a.eu)
+	admin.POST("/sair", a.sair)
 	admin.GET("/servicos", a.servicos)
-	admin.GET("/estoque", a.listarEstoque)
-	admin.POST("/estoque", a.salvarEstoque)
-	admin.DELETE("/estoque/:id", a.excluirProduto)
-	admin.POST("/estoque/:id/consumo", a.consumirEstoque)
-	admin.POST("/servicos", a.salvarServico)
-	admin.PUT("/servicos/:id", a.salvarServico)
-	admin.DELETE("/servicos/:id", a.excluirServico)
-	admin.GET("/agendamentos/novidades", a.aguardarPedido)
-	admin.GET("/agendamentos", a.reservasDoDia)
-	admin.GET("/horarios", a.horarios)
-	admin.POST("/agendamentos/balcao", a.agendarBalcao)
-	admin.PUT("/agendamentos/:id/chegada", a.registrarChegada)
-	admin.PUT("/agendamentos/:id/status", a.atualizarStatus)
-	admin.GET("/resumo", a.resumo)
-	admin.GET("/relatorios", a.relatorios)
-	admin.GET("/cancelamentos", a.cancelamentos)
-	admin.GET("/agendamentos/ultimo", a.ultimoAgendamento)
-	admin.PUT("/agendamentos/:id/lavagem", a.atualizarLavagem)
+	admin.GET("/agenda/configuracao", exigirAba(abaConfig), a.configuracao)
+	admin.PUT("/agenda/configuracao", exigirAba(abaConfig), a.salvarConfiguracao)
+	admin.GET("/estoque", exigirAba(abaEstoque, abaServicos), a.listarEstoque)
+	admin.POST("/estoque", exigirAba(abaEstoque), a.salvarEstoque)
+	admin.DELETE("/estoque/:id", exigirAba(abaEstoque), a.excluirProduto)
+	admin.POST("/estoque/:id/consumo", exigirAba(abaEstoque), a.consumirEstoque)
+	admin.POST("/servicos", exigirAba(abaServicos), a.salvarServico)
+	admin.PUT("/servicos/:id", exigirAba(abaServicos), a.salvarServico)
+	admin.DELETE("/servicos/:id", exigirAba(abaServicos), a.excluirServico)
+	admin.GET("/agendamentos/novidades", exigirAba(abaAgenda, abaHistorico), a.aguardarPedido)
+	// A mesma rota lista a agenda e o histórico; o handler confere a aba certa.
+	admin.GET("/agendamentos", exigirAba(abaAgenda, abaHistorico), a.reservasDoDia)
+	admin.GET("/horarios", exigirAba(abaAgenda), a.horarios)
+	admin.POST("/agendamentos/balcao", exigirAba(abaAgenda), a.agendarBalcao)
+	admin.PUT("/agendamentos/:id/chegada", exigirAba(abaAgenda), a.registrarChegada)
+	admin.PUT("/agendamentos/:id/status", exigirAba(abaAgenda), a.atualizarStatus)
+	admin.PUT("/agendamentos/:id/lavagem", exigirAba(abaAgenda), a.atualizarLavagem)
+	admin.GET("/agendamentos/ultimo", exigirAba(abaAgenda), a.ultimoAgendamento)
+	admin.GET("/resumo", exigirAba(abaVisao), a.resumo)
+	admin.GET("/relatorios", exigirAba(abaVisao), a.relatorios)
+	admin.GET("/cancelamentos", exigirAba(abaVisao), a.cancelamentos)
+	somenteAdmin := admin.Group("", exigirPapel(auth.RoleAdmin))
+	somenteAdmin.GET("/funcionarios", a.funcionarios)
+	somenteAdmin.POST("/funcionarios", a.criarFuncionario)
+	somenteAdmin.PUT("/funcionarios/:id", a.editarFuncionario)
+	somenteAdmin.DELETE("/funcionarios/:id", a.removerFuncionario)
 	cliente := r.Group("/usuario", auth.Middleware(db), exigirPapel("user"))
 	r.GET("/usuario/servicos", a.servicos)
 	cliente.GET("/perfil", a.perfil)
@@ -54,7 +64,6 @@ func Registrar(r *gin.Engine, db *sql.DB, local *time.Location) {
 	cliente.POST("/push", a.inscreverPush)
 	cliente.POST("/push/remover", a.removerPush)
 	cliente.POST("/sair", a.sair)
-	admin.POST("/sair", a.sair)
 }
 
 func exigirPapel(papel string) gin.HandlerFunc {
@@ -71,7 +80,7 @@ func falha(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		c.JSON(http.StatusNotFound, gin.H{"error": "Registro não encontrado"})
-	case errors.Is(err, errOcupado):
+	case errors.Is(err, errOcupado), errors.Is(err, errVeiculoOcupado), errors.Is(err, errLimiteReservas):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	default:
 		slog.Error("falha na agenda", "rota", c.FullPath(), "err", err)

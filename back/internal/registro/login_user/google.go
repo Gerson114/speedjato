@@ -66,8 +66,16 @@ func Google(c *gin.Context, db *sql.DB) {
  RETURNING id,email,role,liberado,sessao_versao`, p.Subject, p.Name, strings.ToLower(p.Email)).Scan(&cred.ID, &email, &cred.Role, &cred.Liberado, &cred.SessaoVersao)
 	var conflito *pq.Error
 	if errors.As(err, &conflito) && conflito.Code == "23505" {
-		c.JSON(409, gin.H{"error": "Este e-mail já tem cadastro. Entre com sua senha."})
-		return
+		// O e-mail já existe (cadastro com senha ou feito no balcão). O Google
+		// confirmou que a pessoa é dona do e-mail, então liga a conta ao Google
+		// uma única vez. Contas de administrador nunca são ligadas.
+		err = db.QueryRowContext(ctx, `UPDATE usuarios SET google_sub=$1
+ WHERE lower(email)=lower($2) AND google_sub IS NULL AND role='user'
+ RETURNING id,email,role,liberado,sessao_versao`, p.Subject, p.Email).Scan(&cred.ID, &email, &cred.Role, &cred.Liberado, &cred.SessaoVersao)
+		if errors.Is(err, sql.ErrNoRows) {
+			c.JSON(409, gin.H{"error": "Este e-mail já está ligado a outra conta. Entre com sua senha."})
+			return
+		}
 	}
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Erro ao acessar a conta"})

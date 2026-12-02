@@ -18,6 +18,7 @@ import Estoque from "./estoque/estoque";
 import { AgendarBalcao } from "./agenda/agendar-balcao";
 import { Cancelados } from "./cancelados";
 import { AlertaNovos } from "./alerta";
+import Funcionarios, { type AbaPainel } from "./funcionarios";
 
 function Login({ entrar }: { entrar: () => void }) {
   const [mostrar, setMostrar] = useState(false);
@@ -55,9 +56,9 @@ function Login({ entrar }: { entrar: () => void }) {
             <Icone nome="lock" />
           </div>
           <h1>
-            Acesso do
+            Acesso da
             <br />
-            administrador<span>.</span>
+            equipe<span>.</span>
           </h1>
           <form onSubmit={enviar}>
             <label>
@@ -314,18 +315,25 @@ const abas = [
   { id: "servicos", rotulo: "Serviços", icone: "servicos" },
   { id: "config", rotulo: "Funcionamento", icone: "config" },
   { id: "estoque", rotulo: "Estoque", icone: "estoque" },
+  { id: "funcionarios", rotulo: "Funcionários", icone: "equipe" },
 ] as const;
-function secaoAtual() {
+type IdAba = (typeof abas)[number]["id"];
+type Conta = { nome: string; role: "admin" | "funcionario"; abas: AbaPainel[] };
+function secaoNoEndereco(): IdAba | null {
   // Cancelados agora fica dentro da visão geral; links antigos continuam funcionando.
   if (window.location.hash === "#cancelados") return "visao";
-  return abas.find(({ id }) => "#" + id === window.location.hash)?.id ?? "agenda";
+  return abas.find(({ id }) => "#" + id === window.location.hash)?.id ?? null;
 }
 
 export default function Painel({ comCookie }: { comCookie: boolean }) {
   const [logado, setLogado] = useState(comCookie);
-  const [aba, setAba] = useState<(typeof abas)[number]["id"]>("agenda");
+  const [conta, setConta] = useState<Conta | null>(null);
+  // O administrador vê tudo; o funcionário só as abas liberadas para ele.
+  const permitidas = abas.filter((a) => conta && (a.id === "funcionarios" ? conta.role === "admin" : conta.role === "admin" || conta.abas.includes(a.id)));
+  const [pedida, setAba] = useState<IdAba | null>(null);
+  const aba: IdAba | undefined = permitidas.find((a) => a.id === pedida)?.id ?? permitidas[0]?.id;
   useEffect(() => {
-    const sincronizar = () => setAba(secaoAtual());
+    const sincronizar = () => setAba(secaoNoEndereco());
     sincronizar();
     window.addEventListener("hashchange", sincronizar);
     window.addEventListener("popstate", sincronizar);
@@ -335,6 +343,18 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
     };
   }, []);
   const [erro, setErro] = useState("");
+  useEffect(() => {
+    if (!logado) return;
+    const controle = new AbortController();
+    api<Conta>("eu", "GET", undefined, controle.signal)
+      .then((c) => { setConta(c); setErro(""); })
+      .catch((e) => {
+        if (controle.signal.aborted) return;
+        if (e instanceof Falha && (e.status === 401 || e.status === 403)) setLogado(false);
+        else setErro(mensagem(e));
+      });
+    return () => controle.abort();
+  }, [logado]);
   const requisitar: Requisitar = useCallback(
     async <T,>(
       path: string,
@@ -356,6 +376,7 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
     try {
       await api("sair", "POST");
       setErro("");
+      setConta(null);
       setLogado(false);
     } catch (e) {
       setErro(mensagem(e));
@@ -377,10 +398,12 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
           <div className="identidade">
             <Marca />
             <span className="divisor" />
-            <span>Administração</span>
+            <span>{conta?.role === "funcionario" ? conta.nome : "Administração"}</span>
           </div>
           <div className="barra-acoes">
-            <AlertaNovos requisitar={requisitar} verAgenda={() => { window.location.hash = "agenda"; setAba("agenda"); }} />
+            {permitidas.some((a) => a.id === "agenda") && (
+              <AlertaNovos requisitar={requisitar} verAgenda={() => { window.location.hash = "agenda"; setAba("agenda"); }} />
+            )}
             <button className="sair" onClick={sair} aria-label="Sair">
               <Icone nome="sair" />
               <span className="sair-texto">Sair</span>
@@ -390,7 +413,7 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
       </header>
       <nav className="navegacao-admin" aria-label="Navegação administrativa">
         <div className="menu-secoes">
-          {abas.map((a) => (
+          {permitidas.map((a) => (
             <a
               key={a.id}
               aria-current={aba === a.id ? "page" : undefined}
@@ -423,6 +446,13 @@ export default function Painel({ comCookie }: { comCookie: boolean }) {
         {aba === "servicos" && <Servicos requisitar={requisitar} />}
         {aba === "config" && <Funcionamento requisitar={requisitar} />}
         {aba === "estoque" && <Estoque requisitar={requisitar} />}
+        {aba === "funcionarios" && <Funcionarios requisitar={requisitar} />}
+        {conta && permitidas.length === 0 && (
+          <div className="quadro vazio-funcionarios">
+            <h1>Nenhuma aba liberada</h1>
+            <p>Peça ao administrador para liberar as partes do painel que você vai usar.</p>
+          </div>
+        )}
       </main>
     </div>
   );

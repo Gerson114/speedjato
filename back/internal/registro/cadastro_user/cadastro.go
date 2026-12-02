@@ -37,7 +37,7 @@ func CadastrarUsuario(c *gin.Context, db *sql.DB) {
 		return
 	}
 	if emailExiste {
-		c.JSON(http.StatusConflict, gin.H{"error": "Email já cadastrado"})
+		c.JSON(http.StatusConflict, gin.H{"error": "Email já cadastrado. Entre com sua senha ou com o Google."})
 		return
 	}
 
@@ -50,7 +50,7 @@ func CadastrarUsuario(c *gin.Context, db *sql.DB) {
 
 	if err := database.InserirUsuario(ctx, db, req.Username, req.Email, string(senhaHash)); err != nil {
 		if errors.Is(err, database.ErrEmailCadastrado) {
-			c.JSON(http.StatusConflict, gin.H{"error": "Email já cadastrado"})
+			c.JSON(http.StatusConflict, gin.H{"error": "Email já cadastrado. Entre com sua senha ou com o Google."})
 			return
 		}
 		slog.Error("falha ao inserir usuário", "err", err)

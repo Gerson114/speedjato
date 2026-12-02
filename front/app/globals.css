@@ -546,3 +546,28 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
  .painel .barra .logo-speedjato{width:88px}
  .barra-acoes{gap:8px}
 }
+
+/* Aba Funcionários */
+.funcionarios .lista-funcionarios{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.funcionario{display:grid;gap:16px;padding:20px;margin-bottom:16px;background:#fff;border:1px solid var(--linha)}
+.lista-funcionarios .funcionario{margin-bottom:0}
+.funcionario h2{font-size:1.15rem}
+.funcionario-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.funcionario-topo>div{display:grid;gap:2px;min-width:0}
+.funcionario-topo span{color:var(--suave);font-size:.9rem;overflow-wrap:anywhere}
+.selo-ativo,.selo-inativo{flex:none;padding:3px 10px;font-size:.78rem!important;font-weight:700}
+.selo-ativo{background:#e3f5ea;color:#13723f!important}
+.selo-inativo{background:#f1f1f1;color:#6b6b6b!important}
+.funcionario-campos{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.funcionario-campos label{display:grid;gap:6px;font-weight:600;font-size:.88rem}
+.abas-funcionario{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;border:1px solid var(--linha);padding:12px 14px;margin:0}
+.abas-funcionario legend{padding:0 6px;font-weight:700;font-size:.88rem}
+.abas-funcionario label,.funcionario-ativo{display:flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer}
+.abas-funcionario input,.funcionario-ativo input{width:18px;height:18px;margin:0;flex:none}
+.funcionario-acoes{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap}
+.funcionario-acoes>span{margin-right:auto;font-weight:600}
+.vazio-funcionarios{padding:28px;text-align:center;background:#fff;border:1px solid var(--linha)}
+.vazio-funcionarios h1{font-size:1.4rem;margin-bottom:8px}
+@media(max-width:600px){.funcionario-acoes{justify-content:stretch}.funcionario-acoes button{flex:1}}
+.funcionario .abas-funcionario label,.funcionario label.funcionario-ativo{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:9px;text-align:left;font-weight:500;margin:0}
+@media(max-width:600px){.abas-funcionario{grid-template-columns:1fr 1fr}}

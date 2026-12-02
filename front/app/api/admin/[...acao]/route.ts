@@ -37,7 +37,10 @@ async function encaminhar(req: NextRequest, context: Context) {
     (path === "veiculos" && method === "GET") ||
     (path === "resumo" && method === "GET") ||
     (path === "relatorios" && method === "GET") ||
-    (path === "cancelamentos" && method === "GET");
+    (path === "cancelamentos" && method === "GET") ||
+    (path === "eu" && method === "GET") ||
+    (path === "funcionarios" && ["GET", "POST"].includes(method)) ||
+    (/^funcionarios\/[1-9]\d*$/.test(path) && ["PUT", "DELETE"].includes(method));
   if (!permitido)
     return NextResponse.json({ error: "Rota inválida" }, { status: 404 });
   const sessao = req.cookies.get("admin_token");

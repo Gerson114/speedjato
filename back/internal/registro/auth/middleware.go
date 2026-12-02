@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 )
 
 // chaves usadas para guardar os dados do usuário no contexto da requisição.
@@ -18,10 +19,18 @@ const (
 	ContextUserID = "user_id"
 	ContextEmail  = "email"
 	ContextRole   = "role"
+	ContextAbas   = "abas"
 )
 
-// RoleAdmin é a role que dá acesso às rotas administrativas.
+// RoleAdmin é a role que dá acesso a todas as rotas administrativas.
 const RoleAdmin = "admin"
+
+// RoleFuncionario entra no painel administrativo, mas só nas abas liberadas
+// pelo administrador.
+const RoleFuncionario = "funcionario"
+
+// EhEquipe diz se a role usa o painel administrativo.
+func EhEquipe(role string) bool { return role == RoleAdmin || role == RoleFuncionario }
 
 // Nomes dos cookies httpOnly que guardam o JWT no navegador. Há um por painel
 // porque cookies são escopados por HOST (ignoram a porta): em localhost, o painel
@@ -103,10 +112,11 @@ func Middleware(db *sql.DB) gin.HandlerFunc {
 		var role, email string
 		var liberado bool
 		var versao int64
+		var abas []string
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 		err = db.QueryRowContext(ctx,
-			`SELECT role, email, liberado, sessao_versao FROM usuarios WHERE id = $1`, claims.UserID,
-		).Scan(&role, &email, &liberado, &versao)
+			`SELECT role, email, liberado, sessao_versao, abas FROM usuarios WHERE id = $1`, claims.UserID,
+		).Scan(&role, &email, &liberado, &versao, pq.Array(&abas))
 		cancel()
 		if errors.Is(err, sql.ErrNoRows) {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Sessão encerrada. Entre novamente."})
@@ -126,6 +136,7 @@ func Middleware(db *sql.DB) gin.HandlerFunc {
 		c.Set(ContextUserID, claims.UserID)
 		c.Set(ContextEmail, email)
 		c.Set(ContextRole, role)
+		c.Set(ContextAbas, abas)
 
 		c.Next()
 	}

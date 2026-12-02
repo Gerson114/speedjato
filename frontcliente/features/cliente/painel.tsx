@@ -246,12 +246,16 @@ function Calendario({ hoje, valor, selecionar }: { hoje: string; valor: string; 
     new Date(Date.UTC(ano, numeroMes - 1, 1)),
   );
   const titulo = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
+  // A agenda aceita reservas até 90 dias à frente (mesmo limite do servidor).
+  const limite = new Date(`${hoje}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() + 90);
+  const ultimoDia = limite.toISOString().slice(0, 10);
   return (
     <div className="calendario">
       <div className="calendario-topo">
         <button type="button" onClick={() => mudarMes(-1)} disabled={mes <= hoje.slice(0, 7)} aria-label="Mês anterior">‹</button>
         <strong>{titulo}</strong>
-        <button type="button" onClick={() => mudarMes(1)} aria-label="Próximo mês">›</button>
+        <button type="button" onClick={() => mudarMes(1)} disabled={mes >= ultimoDia.slice(0, 7)} aria-label="Próximo mês">›</button>
       </div>
       <div className="calendario-grade">
         {["D", "S", "T", "Q", "Q", "S", "S"].map((dia, i) => <span key={i}>{dia}</span>)}
@@ -262,7 +266,7 @@ function Calendario({ hoje, valor, selecionar }: { hoje: string; valor: string; 
             <button
               type="button"
               key={dia}
-              disabled={dia < hoje}
+              disabled={dia < hoje || dia > ultimoDia}
               data-hoje={dia === hoje || undefined}
               aria-pressed={dia === valor}
               aria-label={new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "UTC" }).format(diaUtc(dia))}

@@ -120,7 +120,19 @@ func reservasDoDia(ctx context.Context, tx *sql.Tx, dia time.Time) ([]periodo, e
 	return reservas, nil
 }
 
-var errOcupado = errors.New("Horário indisponível")
+var (
+	errOcupado        = errors.New("Horário indisponível")
+	errVeiculoOcupado = errors.New("Este veículo já tem um agendamento nesse horário")
+	errLimiteReservas = errors.New("Você já tem muitos agendamentos em aberto. Cancele um ou aguarde o atendimento para marcar outro.")
+	errDataDistante   = errors.New("Escolha uma data entre hoje e os próximos 90 dias")
+)
+
+const (
+	// diasAntecedencia limita até quando a agenda aceita reservas.
+	diasAntecedencia = 90
+	// reservasAbertasPorCliente impede que uma só conta ocupe a agenda inteira.
+	reservasAbertasPorCliente = 5
+)
 
 func (a api) confirmar(ctx context.Context, cliente, servicoID int, veiculoID int64, dia time.Time, hora string) (Reserva, bool, error) {
 	var r Reserva
@@ -129,12 +141,20 @@ func (a api) confirmar(ctx context.Context, cliente, servicoID int, veiculoID in
 		return r, false, err
 	}
 	defer tx.Rollback()
-	return a.finalizarReserva(ctx, tx, cliente, servicoID, veiculoID, dia, hora)
+	return a.finalizarReserva(ctx, tx, cliente, servicoID, veiculoID, dia, hora, true)
+}
+
+// dataPermitida recusa datas passadas e datas além do limite de antecedência.
+func (a api) dataPermitida(dia time.Time) bool {
+	hoje := time.Now().In(a.local)
+	inicioHoje := time.Date(hoje.Year(), hoje.Month(), hoje.Day(), 0, 0, 0, 0, a.local)
+	return !dia.Before(inicioHoje) && !dia.After(inicioHoje.AddDate(0, 0, diasAntecedencia))
 }
 
 // finalizarReserva confirma a transação recebida somente após validar a vaga
 // e gravar a reserva e seu aviso. O chamador cuida do rollback em caso de erro.
-func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoID int, veiculoID int64, dia time.Time, hora string) (Reserva, bool, error) {
+// limitarCliente aplica o teto de reservas abertas (não vale para o balcão).
+func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoID int, veiculoID int64, dia time.Time, hora string, limitarCliente bool) (Reserva, bool, error) {
 	var r Reserva
 	// A configuração é compartilhada por todos os serviços do lava-jato. Depois
 	// de obter o lock, a consulta de ocupação já vê a última reserva confirmada.
@@ -179,6 +199,28 @@ func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoI
 		return r, false, errOcupado
 	}
 	fim = inicio + s.Duracao
+	// O lock da configuração acima serializa as reservas, então estas
+	// contagens não mudam até o commit.
+	var sobreposto bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM agendamentos WHERE veiculo_id=$1 AND dia=$2
+		AND status <> 'cancelado' AND lavagem_status <> 'concluida' AND inicio < $4 AND fim > $3)`,
+		veiculoID, data, inicio, fim).Scan(&sobreposto); err != nil {
+		return r, false, err
+	}
+	if sobreposto {
+		return r, false, errVeiculoOcupado
+	}
+	if limitarCliente {
+		var abertas int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM agendamentos WHERE cliente_id=$1
+			AND status <> 'cancelado' AND lavagem_status <> 'concluida' AND dia >= $2::date`,
+			cliente, time.Now().In(a.local).Format(time.DateOnly)).Scan(&abertas); err != nil {
+			return r, false, err
+		}
+		if abertas >= reservasAbertasPorCliente {
+			return r, false, errLimiteReservas
+		}
+	}
 	r.Servico, r.Fim = s.Nome, relogio(fim)
 	err = tx.QueryRowContext(ctx, `INSERT INTO agendamentos
  (cliente_id,servico_id,veiculo_id,veiculo,preco_centavos,nome_servico,dia,inicio,fim,status,lavagem_status)
