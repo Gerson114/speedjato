@@ -914,6 +914,13 @@ export default function PainelCliente({ comCookie, googleId, nonce, app = false 
       secaoRef.current = "avisos";
       setAvisos(lerAvisos(avisos));
     }
+    // Clicar em "Serviços" no menu sempre mostra o catálogo inteiro, mesmo
+    // que antes do cadastro o cliente tenha parado na tela de horário.
+    if (aba === "servicos") {
+      setEtapaServico("lista");
+      setServico("");
+      setHora("");
+    }
     setSecao(aba);
     setMenuAberto(false);
     setErro("");
