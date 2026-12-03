@@ -85,9 +85,22 @@ function Preco({ s, className }: { s: Servico; className?: string }) {
     </span>
   );
 }
+// Percentual de desconto arredondado, para o selo "−20%".
+const desconto = (s: Servico) => {
+  const promocao = precoPromocao(s);
+  return promocao == null || s.precoCentavos <= 0 ? 0 : Math.round((1 - promocao / s.precoCentavos) * 100);
+};
+function Raio() {
+  return (
+    <svg className="icone-raio" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" fill="currentColor" />
+    </svg>
+  );
+}
 function SeloPromocao({ s }: { s: Servico }) {
-  if (relampago(s)) return <span className="selo-promocao selo-relampago">⚡ Relâmpago</span>;
-  return s.precoPromocionalCentavos != null ? <span className="selo-promocao">Promoção</span> : null;
+  const pct = desconto(s);
+  if (relampago(s)) return <span className="selo-promocao selo-relampago"><Raio />Oferta relâmpago{pct > 0 ? ` · −${pct}%` : ""}</span>;
+  return s.precoPromocionalCentavos != null ? <span className="selo-promocao">Promoção{pct > 0 ? ` · −${pct}%` : ""}</span> : null;
 }
 // Barra com quantas vagas da promoção relâmpago ainda restam.
 function VagasRelampago({ s }: { s: Servico }) {
@@ -97,12 +110,13 @@ function VagasRelampago({ s }: { s: Servico }) {
   return (
     <div className="vagas-relampago">
       <p>
-        <strong>{restantes === 1 ? "Resta 1 vaga" : `Restam ${restantes} vagas`}</strong> de {r.vagas}
+        <strong>{restantes === 1 ? "Última vaga" : `${restantes} vagas restantes`}</strong>
+        <span>{r.usadas} de {r.vagas} reservadas</span>
       </p>
       <div className="vagas-barra" role="progressbar" aria-valuemin={0} aria-valuemax={r.vagas} aria-valuenow={r.usadas} aria-label="Vagas da promoção já usadas">
         <span style={{ width: `${(r.usadas / r.vagas) * 100}%` }} />
       </div>
-      <small>Só as {r.vagas} primeiras pessoas que agendarem pagam {reais(r.precoCentavos)}.</small>
+      <small>Válido para as {r.vagas} primeiras reservas.</small>
     </div>
   );
 }
@@ -221,24 +235,57 @@ function podeCancelar(r: Reserva, hoje: string) {
   return r.data > hoje || (r.data === hoje && r.inicio > horaAgora());
 }
 
+function minutosEntre(inicio: string, fim: string) {
+  const [hi, mi] = inicio.split(":").map(Number);
+  const [hf, mf] = fim.split(":").map(Number);
+  const total = hf * 60 + mf - (hi * 60 + mi);
+  return Number.isFinite(total) && total > 0 ? total : 0;
+}
+
+// Cartão largo do agendamento. Clicar abre os detalhes logo abaixo.
 function CartaoReserva({ r, hoje, aoCancelar }: { r: Reserva; hoje: string; destaque?: boolean; aoCancelar?: (r: Reserva) => void }) {
+  const [aberto, setAberto] = useState(false);
   const s = situacao(r, hoje);
   const etapa = r.status === "cancelado" ? "cancelado" : r.status === "pendente" && r.lavagemStatus === "aguardando" ? "pendente" : r.lavagemStatus;
+  const minutos = minutosEntre(r.inicio, r.fim);
+  const idDetalhes = `reserva-detalhes-${r.id}`;
   return (
-    <article className="cartao reserva" data-etapa={etapa}>
-      <div className="reserva-data">
-        <strong>{diaMes(r.data) || r.data}</strong>
-        <span>{mesCurto(r.data)}</span>
-      </div>
-      <div className="reserva-info">
-        <strong>{r.servico}</strong>
-        <span>{r.inicio}–{r.fim} · {r.modelo || r.veiculo}{r.placa ? ` · ${r.placa}` : ""}</span>
-        {aoCancelar && podeCancelar(r, hoje) && (
-          <button type="button" className="cancelar-reserva" onClick={() => aoCancelar(r)}>Cancelar</button>
-        )}
-      </div>
-      <span className="status">{s.titulo}</span>
-      <strong className="reserva-preco">{reais(r.precoCentavos)}</strong>
+    <article className="cartao reserva" data-etapa={etapa} data-aberto={aberto || undefined}>
+      <button type="button" className="reserva-topo" aria-expanded={aberto} aria-controls={idDetalhes} onClick={() => setAberto((a) => !a)}>
+        <span className="reserva-data">
+          <strong>{diaMes(r.data) || r.data}</strong>
+          <span>{mesCurto(r.data)}</span>
+        </span>
+        <span className="reserva-info">
+          <strong>{r.servico}</strong>
+          <span>{diaPorExtenso(r.data, hoje)} · {r.inicio}–{r.fim}</span>
+          <span>{r.modelo || r.veiculo}{r.placa ? ` · ${r.placa}` : ""}</span>
+        </span>
+        <span className="status">{s.titulo}</span>
+        <strong className="reserva-preco">{reais(r.precoCentavos)}</strong>
+        <span className="reserva-seta" aria-hidden="true" />
+      </button>
+      {aberto && (
+        <div className="reserva-detalhes" id={idDetalhes}>
+          <p className="reserva-explicacao">{s.explicacao}</p>
+          <dl>
+            <div><dt>Serviço</dt><dd>{r.servico}{r.relampago ? " · promoção relâmpago" : ""}</dd></div>
+            <div><dt>Dia</dt><dd>{diaPorExtenso(r.data, hoje)}</dd></div>
+            <div><dt>Horário</dt><dd>{r.inicio} às {r.fim}</dd></div>
+            {minutos > 0 && <div><dt>Duração</dt><dd>{duracao(minutos)}</dd></div>}
+            <div><dt>Veículo</dt><dd>{r.modelo || r.veiculo}</dd></div>
+            {r.placa && <div><dt>Placa</dt><dd>{r.placa}</dd></div>}
+            <div><dt>Valor</dt><dd>{reais(r.precoCentavos)}</dd></div>
+            <div><dt>Código</dt><dd>#{r.id}</dd></div>
+          </dl>
+          {aoCancelar && podeCancelar(r, hoje) && (
+            <div className="reserva-acoes">
+              <span className="suave">Cancelamento grátis até o horário marcado.</span>
+              <button type="button" className="botao secundario cancelar-reserva" onClick={() => aoCancelar(r)}>Cancelar agendamento</button>
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -630,6 +677,11 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
       // Um reenvio do mesmo pedido devolve a reserva já criada: não duplica na lista.
       setReservas((atuais) => [reserva, ...atuais.filter((r) => r.id !== reserva.id)]);
       setSecao("agendamentos");
+      // Volta a aba Serviços para o catálogo: sem isso, ao voltar nela o
+      // cliente caía de novo na tela "Reservar horário" do serviço já reservado.
+      setEtapaServico("lista");
+      setServico("");
+      setHora("");
       setMensagem(
         reserva.relampago
           ? `Horário reservado. Você garantiu a promoção relâmpago por ${reais(reserva.precoCentavos)}!`
@@ -958,11 +1010,14 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                 return emRelampago.length > 0 && (
                   <section className="faixa-relampago" aria-labelledby="titulo-relampago">
                     <header>
-                      <span className="raio" aria-hidden="true">⚡</span>
                       <div>
+                        <p className="faixa-etiqueta"><Raio />Oferta por tempo limitado</p>
                         <h2 id="titulo-relampago">Promoção relâmpago</h2>
-                        <p>Só as primeiras pessoas que agendarem pagam o preço especial. Garanta a sua vaga.</p>
+                        <p>Preço especial para as primeiras reservas. Quando as vagas acabam, o valor volta ao normal.</p>
                       </div>
+                      <span className="faixa-contagem">
+                        {emRelampago.length === 1 ? "1 serviço em oferta" : `${emRelampago.length} serviços em oferta`}
+                      </span>
                     </header>
                     <div className="faixa-relampago-lista">
                       {emRelampago.map((s) => {
@@ -979,12 +1034,13 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                             }}
                           >
                             <span className="cartao-relampago-topo">
-                              <strong>{s.nome}</strong>
-                              <small>{s.tipoVeiculo === "moto" ? "Moto" : "Carro"}</small>
+                              <small>{s.tipoVeiculo === "moto" ? "Moto" : "Carro"} · {duracao(s.duracaoMinutos)}</small>
+                              {desconto(s) > 0 && <b className="cartao-relampago-desconto">−{desconto(s)}%</b>}
                             </span>
+                            <strong className="cartao-relampago-nome">{s.nome}</strong>
                             <Preco s={s} className="preco" />
                             <VagasRelampago s={s} />
-                            <span className="servico-abrir">Quero essa vaga →</span>
+                            <span className="cartao-relampago-acao">Reservar com desconto</span>
                           </button>
                         );
                       })}
@@ -1223,7 +1279,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                     </dl>
                     <p className="resumo-total"><span>Total</span><strong>{reais(precoFinal(servicoAtual))}</strong></p>
                     {relampago(servicoAtual) && (
-                      <small className="aviso-relampago">⚡ Preço relâmpago válido só se ainda houver vaga quando você confirmar.</small>
+                      <small className="aviso-relampago">O preço promocional é garantido apenas se ainda houver vaga no momento da confirmação.</small>
                     )}
                     <button className="botao primario largo" disabled={!veiculo || !data || !hora || agendando} aria-busy={agendando} onClick={agendar}>
                       {agendando ? "Confirmando…" : "Confirmar agendamento"}

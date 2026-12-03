@@ -186,13 +186,28 @@ input:focus,select:focus{border-color:var(--azul)}
 .filtro{display:flex;align-items:center;gap:10px;margin-bottom:16px}
 .filtro select{width:auto;min-width:220px;height:42px}
 .reservas{display:grid;gap:10px}
-.reserva{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;align-items:center;gap:18px;padding:14px 18px 14px 14px;border-left:4px solid var(--azul)}
-.reserva-data{display:grid;place-items:center;height:60px;border-radius:0;background:var(--fundo);line-height:1}
+.reservas{gap:12px}
+.reserva{display:block;padding:0;border-left:4px solid var(--azul);transition:box-shadow .15s}
+.reserva:hover,.reserva[data-aberto]{box-shadow:0 6px 22px rgba(20,20,20,.07)}
+.reserva-topo{display:grid;grid-template-columns:76px minmax(0,1fr) auto auto 18px;align-items:center;gap:28px;width:100%;padding:18px 26px 18px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.reserva-topo:focus-visible{outline:2px solid var(--azul);outline-offset:-2px}
+.reserva-data{display:grid;place-items:center;align-content:center;gap:4px;height:72px;border-radius:0;background:var(--fundo);line-height:1}
+.reserva-info{display:grid;gap:4px}
+.reserva-info strong{font-size:1.1rem}
+.reserva-info span{color:var(--suave);font-size:.92rem}
+.reserva-preco{white-space:nowrap;font-size:1.15rem}
+.reserva-seta{width:10px;height:10px;border-right:2px solid var(--suave);border-bottom:2px solid var(--suave);transform:rotate(45deg) translate(-3px,-3px);transition:transform .15s}
+.reserva-topo[aria-expanded=true] .reserva-seta{transform:rotate(-135deg) translate(-3px,-3px)}
+.reserva-detalhes{display:grid;gap:18px;padding:20px 26px 22px 122px;border-top:1px solid var(--linha);animation:entrar .2s ease-out both}
+.reserva-explicacao{color:var(--tinta);font-weight:600}
+.reserva-detalhes dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px;margin:0}
+.reserva-detalhes dt{color:var(--suave);font-size:.78rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.reserva-detalhes dd{margin:4px 0 0;font-weight:600}
+.reserva-acoes{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;border-top:1px dashed var(--linha)}
+.reserva-acoes .cancelar-reserva{color:var(--vermelho);border-color:#e7b9b3;text-decoration:none}
+.reserva-acoes .cancelar-reserva:hover{background:var(--vermelho-claro)}
 .reserva-data strong{font-family:var(--display);font-size:1.5rem;font-weight:800}
 .reserva-data span{color:var(--suave);font-size:.75rem;font-weight:600;text-transform:capitalize}
-.reserva-info{display:grid;gap:3px}
-.reserva-info span{color:var(--suave);font-size:.9rem}
-.reserva-preco{white-space:nowrap}
 .status{padding:5px 12px;border-radius:0;background:var(--azul-claro);color:var(--azul-escuro);font-size:.82rem;font-weight:650;white-space:nowrap}
 .reserva[data-etapa=em_andamento]{border-left-color:#13924f}
 .reserva[data-etapa=em_andamento] .status{background:#dcf5e6;color:#0b5c33}
@@ -280,9 +295,14 @@ label small{font-size:.82rem}
   .entrada-foto h1{font-size:2rem}
   .veiculo{grid-template-columns:minmax(0,1fr) auto}
   .veiculo .botao{grid-column:1/-1}
-  .reserva{grid-template-columns:56px minmax(0,1fr) auto;gap:12px}
-  .reserva .status{grid-column:2/-1;justify-self:start}
-  .reserva-preco{grid-column:3;grid-row:1}
+  .reserva-topo{grid-template-columns:56px minmax(0,1fr) auto;gap:12px;padding:14px 16px 14px 12px}
+  .reserva-data{height:60px}
+  .reserva-topo .status{grid-column:2/-1;justify-self:start}
+  .reserva-preco{grid-column:3;grid-row:1;font-size:1rem}
+  .reserva-seta{display:none}
+  .reserva-detalhes{padding:16px}
+  .reserva-detalhes dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reserva-acoes .cancelar-reserva{width:100%}
   .filtro{display:grid}
   .filtro select{width:100%}
   .com-acao .botao{width:100%}
@@ -313,7 +333,6 @@ label small{font-size:.82rem}
 .historico summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}
 .historico summary::-webkit-details-marker{display:none}
 .historico summary span{color:var(--azul);font-size:.9rem;font-weight:600}
-.cancelar-reserva{justify-self:start;padding:0;border:0;background:none;color:var(--vermelho);font-size:.88rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 
 /* Cancelamento pelo cliente */
 .perigo{background:var(--vermelho);color:#fff}
@@ -433,26 +452,36 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 .avisos-vazio{max-width:760px}
 @media(max-width:520px){.filtro-avisos{display:flex}.filtro-avisos button{flex:1;justify-content:center;padding:0 10px}}
 /* Promoção relâmpago */
-.faixa-relampago{margin-bottom:28px;padding:clamp(18px,3vw,28px);background:linear-gradient(120deg,#111820 0%,#1c2b44 100%);color:#fff}
-.faixa-relampago header{display:flex;gap:14px;align-items:center;margin-bottom:18px}
-.faixa-relampago .raio{display:grid;place-items:center;width:48px;height:48px;flex:none;background:#f5b700;color:#111820;font-size:1.6rem;animation:pulso-relampago 1.6s ease-in-out infinite}
-.faixa-relampago h2{font-size:clamp(1.3rem,3vw,1.7rem);color:#fff}
-.faixa-relampago header p{margin-top:4px;color:#cfd7e4;font-size:.95rem}
-.faixa-relampago-lista{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
-.cartao-relampago{display:grid;gap:10px;text-align:left;padding:16px;background:#fff;color:#111820;border:0;border-top:4px solid #f5b700}
-.cartao-relampago:hover{transform:translateY(-2px);transition:transform .15s}
-.cartao-relampago-topo{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.cartao-relampago-topo small{color:#58616d;font-size:.8rem}
-.cartao-relampago .preco{font-size:1.4rem;font-weight:700}
-.selo-relampago{background:#fff3c4;color:#7a5600}
-.vagas-relampago{display:grid;gap:6px;margin:10px 0}
-.vagas-relampago p{font-size:.92rem}
-.vagas-relampago small{color:#58616d;font-size:.8rem}
-.vagas-barra{height:8px;background:#e6e9ee;overflow:hidden}
-.vagas-barra span{display:block;height:100%;background:#f5b700;transition:width .3s}
-.aviso-relampago{display:block;margin:-4px 0 12px;color:#7a5600;font-size:.82rem}
-@keyframes pulso-relampago{50%{transform:scale(1.08)}}
-@media (prefers-reduced-motion:reduce){.faixa-relampago .raio{animation:none}.cartao-relampago:hover{transform:none}}
+.icone-raio{width:1em;height:1em;flex:none}
+.faixa-relampago{margin-bottom:32px;padding:clamp(20px,3.5vw,36px);background:#121417;color:#fff;border-left:4px solid #e0a400}
+.faixa-relampago header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;margin-bottom:24px}
+.faixa-relampago header>div{max-width:560px}
+.faixa-etiqueta{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;color:#e0a400;font-size:.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.faixa-relampago h2{font-size:clamp(1.4rem,3vw,1.9rem);color:#fff}
+.faixa-relampago header p:not(.faixa-etiqueta){margin-top:8px;color:#b8bcc4;font-size:.95rem;line-height:1.5}
+.faixa-contagem{padding:6px 12px;border:1px solid #33373e;color:#d6d9de;font-size:.82rem;font-weight:600;white-space:nowrap}
+.faixa-relampago-lista{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.cartao-relampago{display:flex;flex-direction:column;gap:12px;padding:20px;background:#fff;color:#141414;border:1px solid #fff;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.cartao-relampago:hover{border-color:#e0a400;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.cartao-relampago:focus-visible{outline:2px solid #e0a400;outline-offset:2px}
+.cartao-relampago-topo{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cartao-relampago-topo small{color:#5d5f63;font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.cartao-relampago-desconto{padding:3px 8px;background:#141414;color:#fff;font-size:.8rem;font-weight:700}
+.cartao-relampago-nome{font-size:1.15rem;line-height:1.25}
+.cartao-relampago .preco{font-size:1.6rem;font-weight:700}
+.cartao-relampago .preco-com-promocao s{font-size:.95rem}
+.cartao-relampago .preco-com-promocao>span{color:#141414}
+.cartao-relampago-acao{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:44px;background:#141414;color:#fff;font-size:.92rem;font-weight:600;transition:background .15s}
+.cartao-relampago:hover .cartao-relampago-acao{background:var(--azul)}
+.selo-relampago{display:inline-flex;align-items:center;gap:4px;background:#fff4d1;color:#6b4a00}
+.vagas-relampago{display:grid;gap:6px;margin:0;padding-top:12px;border-top:1px solid #ececec}
+.vagas-relampago p{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
+.vagas-relampago p span{color:#5d5f63}
+.vagas-relampago small{color:#5d5f63;font-size:.78rem}
+.vagas-barra{height:4px;background:#ececec;overflow:hidden}
+.vagas-barra span{display:block;height:100%;background:#e0a400;transition:width .3s}
+.aviso-relampago{display:block;margin:-4px 0 12px;padding:8px 10px;background:#fff8e1;color:#6b4a00;font-size:.82rem;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.cartao-relampago,.vagas-barra span{transition:none}}
 /* Telas de erro (404 e falhas) */
 .tela-erro{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0%,#1c2b44 0%,#0a1222 70%);color:#fff;text-align:center}
 .tela-erro-caixa{display:grid;justify-items:center;gap:14px;max-width:480px}
