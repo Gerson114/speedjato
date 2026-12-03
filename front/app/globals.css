@@ -583,6 +583,17 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 .promocao[data-ativa=true]{border-left:4px solid #f5b700}
 .promocao[data-ativa=false]{opacity:.75}
 .promocao-status{font-weight:700;font-size:.85rem;white-space:nowrap}
+.promocao-horario{margin-top:4px}
+.promocao-horario fieldset{display:grid;gap:8px;align-content:start;margin:0;padding:12px 14px;border:1px solid var(--linha)}
+.promocao-horario legend{padding:0 4px;font-weight:600;font-size:.88rem}
+.promocao-horario small{color:var(--suave);font-size:.82rem}
+.promocao-opcao{display:flex!important;align-items:center;gap:8px;font-weight:500!important}
+.promocao-opcao input{width:auto;margin:0}
+.promocao-atalhos{display:flex;flex-wrap:wrap;gap:6px}
+.promocao-atalhos button{padding:5px 10px;border:1px solid var(--linha);background:#fff;font-size:.82rem;font-weight:600;cursor:pointer}
+.promocao-atalhos button:hover{border-color:currentColor}
+.promocao-janela{display:block;margin-top:4px;color:var(--suave);font-size:.85rem}
+.promocao[data-situacao=agendada]{border-left-color:#7a8597}
 .promocao-barra{height:8px;background:var(--linha);overflow:hidden}
 .promocao-barra span{display:block;height:100%;background:#f5b700;transition:width .3s}
 .promocao-contagem{font-size:.9rem;color:var(--suave)}
@@ -602,3 +613,27 @@ body,.cliente-shell{background:#f5f6f8;color:#111820}.primario{background:#102d5
 .tela-erro-botao.secundario-erro:hover{background:rgba(255,255,255,.1)}
 .tela-erro-botao:focus-visible{outline:3px solid #7f9cc4;outline-offset:3px}
 .tela-erro-digest{flex-basis:100%;color:#8494aa;font-size:.8rem}
+
+/* Agenda e histórico no PC: um atendimento por linha, um embaixo do outro. */
+@media (min-width: 601px) {
+  .agenda-cartoes { grid-template-columns: 1fr; gap: 10px; }
+  .painel .agenda-cartoes { gap: 10px; }
+  .agenda-cartao {
+    display: grid;
+    grid-template-columns: minmax(150px, 190px) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 330px);
+    grid-template-areas: "topo cliente rodape acoes" "topo veiculo rodape acoes";
+    align-items: center;
+    column-gap: 28px;
+    row-gap: 2px;
+    padding: 16px 22px;
+  }
+  .agenda-cartao-topo { grid-area: topo; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; }
+  .agenda-cliente { grid-area: cliente; align-self: end; }
+  .agenda-veiculo { grid-area: veiculo; align-self: start; }
+  .agenda-cartao-rodape {
+    grid-area: rodape; flex-direction: column; align-items: flex-start; gap: 2px;
+    margin: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--linha);
+  }
+  .agenda-acoes-cartao { grid-area: acoes; justify-content: flex-end; flex-wrap: nowrap; margin: 0; padding: 0; }
+  .agenda-acoes-cartao .primario, .agenda-acoes-cartao .aviso-confirmado { white-space: nowrap; }
+}

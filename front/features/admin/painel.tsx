@@ -5,6 +5,7 @@ import { acompanhar as acompanharDados } from "../acompanhar";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   api,
+  contato,
   Falha,
   Icone,
   Marca,
@@ -291,7 +292,7 @@ function Agenda({ requisitar, historico = false }: { requisitar: Requisitar; his
         )}
       </div>
       {reservas && (pagina > 1 || reservas.length > 50) && <div className="acoes"><button type="button" className="secundario" disabled={pagina === 1} onClick={() => {setPagina(pagina-1)}}>Anterior</button><span>Página {pagina}</span><button type="button" className="secundario" disabled={reservas.length <= 50} onClick={() => {setPagina(pagina+1)}}>Próxima</button></div>}
-      {selecionada && <div className="modal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) fecharModal(e.currentTarget, () => setSelecionada(null)); }}><section className="modal-detalhes" role="dialog" aria-modal="true" aria-labelledby="titulo-detalhes"><div className="modal-topo"><div><p className="dash-etiqueta">AGENDAMENTO #{selecionada.id}</p><h2 id="titulo-detalhes">Detalhes da reserva</h2></div><button className="texto" onClick={e => fecharModal(e.currentTarget, () => setSelecionada(null))} aria-label="Fechar detalhes">Fechar</button></div><dl className="detalhes-grid"><div><dt>Cliente</dt><dd>{selecionada.cliente}</dd></div><div><dt>E-mail</dt><dd>{selecionada.email || "Não informado"}</dd></div><div><dt>Veículo</dt><dd>{selecionada.modelo || selecionada.veiculo}</dd></div><div><dt>Placa</dt><dd>{selecionada.placa || "Não informada"}</dd></div><div><dt>Cor</dt><dd>{selecionada.cor || "Não informada"}</dd></div><div><dt>Serviço</dt><dd>{selecionada.servico}</dd></div><div><dt>Dia e horário</dt><dd>{selecionada.data} · {selecionada.inicio}–{selecionada.fim}</dd></div><div><dt>Preço</dt><dd>{(selecionada.precoCentavos/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</dd></div><div><dt>Reserva</dt><dd>{selecionada.status}</dd></div><div><dt>Chegada</dt><dd>{selecionada.chegou ? "Cliente chegou" : selecionada.status === "confirmado" ? <button className="primario" disabled={salvandoStatus} onClick={registrarChegada}>Marcar que chegou</button> : "Aguardando confirmação"}</dd></div><div><dt>Andamento da lavagem</dt><dd>{etapasDisponiveis.length ? (
+      {selecionada && <div className="modal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) fecharModal(e.currentTarget, () => setSelecionada(null)); }}><section className="modal-detalhes" role="dialog" aria-modal="true" aria-labelledby="titulo-detalhes"><div className="modal-topo"><div><p className="dash-etiqueta">AGENDAMENTO #{selecionada.id}</p><h2 id="titulo-detalhes">Detalhes da reserva</h2></div><button className="texto" onClick={e => fecharModal(e.currentTarget, () => setSelecionada(null))} aria-label="Fechar detalhes">Fechar</button></div><dl className="detalhes-grid"><div><dt>Cliente</dt><dd>{selecionada.cliente}</dd></div>{selecionada.telefone && <div><dt>Telefone</dt><dd><a href={`https://wa.me/55${selecionada.telefone}`} target="_blank" rel="noopener noreferrer">{contato(selecionada.telefone)}</a></dd></div>}{selecionada.email && <div><dt>E-mail</dt><dd>{selecionada.email}</dd></div>}{!selecionada.telefone && !selecionada.email && <div><dt>Contato</dt><dd>Não informado</dd></div>}<div><dt>Veículo</dt><dd>{selecionada.modelo || selecionada.veiculo}</dd></div><div><dt>Placa</dt><dd>{selecionada.placa || "Não informada"}</dd></div><div><dt>Cor</dt><dd>{selecionada.cor || "Não informada"}</dd></div><div><dt>Serviço</dt><dd>{selecionada.servico}</dd></div><div><dt>Dia e horário</dt><dd>{selecionada.data} · {selecionada.inicio}–{selecionada.fim}</dd></div><div><dt>Preço</dt><dd>{(selecionada.precoCentavos/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</dd></div><div><dt>Reserva</dt><dd>{selecionada.status}</dd></div><div><dt>Chegada</dt><dd>{selecionada.chegou ? "Cliente chegou" : selecionada.status === "confirmado" ? <button className="primario" disabled={salvandoStatus} onClick={registrarChegada}>Marcar que chegou</button> : "Aguardando confirmação"}</dd></div><div><dt>Andamento da lavagem</dt><dd>{etapasDisponiveis.length ? (
                 <div className="etapas-lavagem" role="group" aria-label="Andamento da lavagem">
                   {etapasDisponiveis.map(etapa => (
                     <button key={etapa} type="button" className="secundario"
@@ -316,7 +317,7 @@ const abas = [
   { id: "servicos", rotulo: "Serviços", icone: "servicos" },
   { id: "config", rotulo: "Funcionamento", icone: "config" },
   { id: "estoque", rotulo: "Estoque", icone: "estoque" },
-  { id: "promocoes", rotulo: "Relâmpago", icone: "raio" },
+  { id: "promocoes", rotulo: "Promoção", icone: "raio" },
   { id: "funcionarios", rotulo: "Funcionários", icone: "equipe" },
 ] as const;
 type IdAba = (typeof abas)[number]["id"];

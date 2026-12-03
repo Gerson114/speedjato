@@ -38,7 +38,8 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(2rem,4vw,2.9rem);l
 h2{font-size:1.1rem;line-height:1.25;letter-spacing:-.01em}
 svg{width:20px;height:20px;flex:none}
 .suave{color:var(--suave)}
-.aguarde{min-height:100svh;display:grid;place-items:center;color:var(--suave)}
+.aguarde{min-height:100svh;display:grid;place-content:center;justify-items:center;gap:18px;background:#0a1222;color:#b9c3d9;font-size:.9rem}
+.aguarde-logo{width:180px;height:auto}
 
 /* Botões */
 .botao{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:0 20px;border:1px solid transparent;border-radius:0;font-weight:650;font-size:.95rem;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
@@ -496,3 +497,14 @@ h1,h2,.servico-nome,.preco,.reserva-data strong,.detalhe-numeros dd,.resumo-tota
 .tela-erro-botao.secundario-erro:hover{background:rgba(255,255,255,.1)}
 .tela-erro-botao:focus-visible{outline:3px solid #7f9cc4;outline-offset:3px}
 .tela-erro-digest{flex-basis:100%;color:#8494aa;font-size:.8rem}
+.termino-relampago{color:#6b4a00;font-weight:700}
+
+/* App instalado (PWA): respeita o notch e a barra de gestos, sem "puxar" a página. */
+.entrada-foto{padding-top:max(clamp(24px,4vw,48px),calc(env(safe-area-inset-top) + 16px))}
+.entrada-lado{padding-bottom:max(clamp(24px,5vw,64px),calc(env(safe-area-inset-bottom) + 24px))}
+.rodape{padding-bottom:max(20px,calc(env(safe-area-inset-bottom) + 12px))}
+@media (display-mode:standalone){
+  html,body{overscroll-behavior-y:none}
+  body{-webkit-tap-highlight-color:transparent}
+  button,.botao,nav,.menu,.topo-movel{-webkit-user-select:none;user-select:none}
+}

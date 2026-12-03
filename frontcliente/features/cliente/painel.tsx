@@ -21,7 +21,7 @@ type Servico = {
   itens: string[];
   produtos: { id: number; nome: string }[];
   // Promoção relâmpago: só as primeiras `vagas` reservas pagam `precoCentavos`.
-  relampago: { id: number; precoCentavos: number; vagas: number; usadas: number } | null;
+  relampago: { id: number; precoCentavos: number; vagas: number; usadas: number; terminaEm?: string | null } | null;
 };
 type Carro = { id: number; apelido: string; modelo: string; placa: string; cor: string };
 type Reserva = {
@@ -66,11 +66,25 @@ async function api<T>(path: string, method = "GET", body?: unknown, signal?: Abo
 }
 
 const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v / 100);
-// A promoção relâmpago vale enquanto houver vaga e for mais barata.
+// A promoção relâmpago vale enquanto houver vaga, não tiver expirado e for mais barata.
 const relampago = (s: Servico) => {
   const r = s.relampago;
-  return r && r.usadas < r.vagas && r.precoCentavos < (s.precoPromocionalCentavos ?? s.precoCentavos) ? r : null;
+  const expirou = r?.terminaEm ? new Date(r.terminaEm).getTime() <= Date.now() : false;
+  return r && !expirou && r.usadas < r.vagas && r.precoCentavos < (s.precoPromocionalCentavos ?? s.precoCentavos) ? r : null;
 };
+// "Termina hoje às 18:00" / "Termina amanhã às 09:00" / "Termina em 05/12 às 18:00".
+function terminoRelampago(terminaEm?: string | null) {
+  if (!terminaEm) return "";
+  const fim = new Date(terminaEm);
+  const fuso = { timeZone: "America/Fortaleza" } as const;
+  const dia = (d: Date) => new Intl.DateTimeFormat("en-CA", fuso).format(d);
+  const hora = new Intl.DateTimeFormat("pt-BR", { ...fuso, hour: "2-digit", minute: "2-digit" }).format(fim);
+  const hoje = new Date();
+  const amanha = new Date(hoje.getTime() + 86400_000);
+  if (dia(fim) === dia(hoje)) return `Termina hoje às ${hora}`;
+  if (dia(fim) === dia(amanha)) return `Termina amanhã às ${hora}`;
+  return `Termina em ${new Intl.DateTimeFormat("pt-BR", { ...fuso, day: "2-digit", month: "2-digit" }).format(fim)} às ${hora}`;
+}
 const vagasRestantes = (r: NonNullable<Servico["relampago"]>) => Math.max(0, r.vagas - r.usadas);
 const precoPromocao = (s: Servico) => relampago(s)?.precoCentavos ?? s.precoPromocionalCentavos;
 const precoFinal = (s: Servico) => precoPromocao(s) ?? s.precoCentavos;
@@ -99,7 +113,7 @@ function Raio() {
 }
 function SeloPromocao({ s }: { s: Servico }) {
   const pct = desconto(s);
-  if (relampago(s)) return <span className="selo-promocao selo-relampago"><Raio />Oferta relâmpago{pct > 0 ? ` · −${pct}%` : ""}</span>;
+  if (relampago(s)) return <span className="selo-promocao selo-relampago"><Raio />Promoção{pct > 0 ? ` · −${pct}%` : ""}</span>;
   return s.precoPromocionalCentavos != null ? <span className="selo-promocao">Promoção{pct > 0 ? ` · −${pct}%` : ""}</span> : null;
 }
 // Barra com quantas vagas da promoção relâmpago ainda restam.
@@ -116,7 +130,10 @@ function VagasRelampago({ s }: { s: Servico }) {
       <div className="vagas-barra" role="progressbar" aria-valuemin={0} aria-valuemax={r.vagas} aria-valuenow={r.usadas} aria-label="Vagas da promoção já usadas">
         <span style={{ width: `${(r.usadas / r.vagas) * 100}%` }} />
       </div>
-      <small>Válido para as {r.vagas} primeiras reservas.</small>
+      <small>
+        Válido para as {r.vagas} primeiras reservas{r.terminaEm ? "" : "."}
+        {r.terminaEm && <> · <b className="termino-relampago">{terminoRelampago(r.terminaEm)}</b></>}
+      </small>
     </div>
   );
 }
@@ -269,7 +286,7 @@ function CartaoReserva({ r, hoje, aoCancelar }: { r: Reserva; hoje: string; dest
         <div className="reserva-detalhes" id={idDetalhes}>
           <p className="reserva-explicacao">{s.explicacao}</p>
           <dl>
-            <div><dt>Serviço</dt><dd>{r.servico}{r.relampago ? " · promoção relâmpago" : ""}</dd></div>
+            <div><dt>Serviço</dt><dd>{r.servico}{r.relampago ? " · promoção" : ""}</dd></div>
             <div><dt>Dia</dt><dd>{diaPorExtenso(r.data, hoje)}</dd></div>
             <div><dt>Horário</dt><dd>{r.inicio} às {r.fim}</dd></div>
             {minutos > 0 && <div><dt>Duração</dt><dd>{duracao(minutos)}</dd></div>}
@@ -368,9 +385,20 @@ const titulos: Record<Secao, string> = {
   conta: "Minha conta",
 };
 
-export default function PainelCliente({ comCookie, googleId, nonce }: { comCookie: boolean; googleId?: string; nonce?: string }) {
+// Aberto pelo ícone instalado na tela inicial (PWA), e não pelo navegador.
+function abertoComoApp() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+export default function PainelCliente({ comCookie, googleId, nonce, app = false }: { comCookie: boolean; googleId?: string; nonce?: string; app?: boolean }) {
   const [googlePronto, setGooglePronto] = useState(false);
-  const [autenticando, setAutenticando] = useState(false);
+  // No app instalado, quem não está logado começa direto na tela de entrar.
+  const [autenticando, setAutenticando] = useState(app && !comCookie);
+  const [emApp, setEmApp] = useState(app);
   const [carregandoCatalogo, setCarregandoCatalogo] = useState(true);
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmacao, setMostrarConfirmacao] = useState(false);
@@ -428,6 +456,18 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
   const [tentativaPerfil, setTentativaPerfil] = useState(0);
   const [consultando, setConsultando] = useState(true);
   const carregandoPerfil = !perfil && !erroPerfil;
+
+  // Instalações antigas abrem em "/" sem ?app=1: detecta o modo app no aparelho.
+  useEffect(() => {
+    const detectar = () => {
+      if (!abertoComoApp()) return;
+      setEmApp(true);
+      setManterConectado(true);
+      if (!comCookie) setAutenticando(true);
+    };
+    detectar();
+    // Só na abertura: depois o cliente pode voltar ao catálogo sem entrar.
+  }, [comCookie]);
 
   useEffect(() => {
     if (secao !== "servicos" || autenticando) return;
@@ -684,9 +724,9 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
       setHora("");
       setMensagem(
         reserva.relampago
-          ? `Horário reservado. Você garantiu a promoção relâmpago por ${reais(reserva.precoCentavos)}!`
+          ? `Horário reservado. Você garantiu a promoção por ${reais(reserva.precoCentavos)}!`
           : esperavaRelampago
-            ? `Horário reservado. As vagas da promoção relâmpago acabaram antes da sua reserva; o valor ficou ${reais(reserva.precoCentavos)}.`
+            ? `Horário reservado. A promoção acabou antes da sua reserva (vagas esgotadas ou prazo encerrado); o valor ficou ${reais(reserva.precoCentavos)}.`
             : "Horário reservado com sucesso.",
       );
     } catch (e) {
@@ -822,10 +862,12 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                 </label>
               </>
             )}
-            <label className="manter-conectado">
-              <input type="checkbox" checked={manterConectado} onChange={(e) => setManterConectado(e.target.checked)} />
-              Manter conectado por 30 dias
-            </label>
+            {!emApp && (
+              <label className="manter-conectado">
+                <input type="checkbox" checked={manterConectado} onChange={(e) => setManterConectado(e.target.checked)} />
+                Manter conectado
+              </label>
+            )}
             {erro && <p className="aviso-erro" role="alert">{erro}</p>}
             {mensagem && modo === "login" && <p className="aviso-ok" role="status">{mensagem}</p>}
             <button className="botao primario largo" disabled={ocupado}>
@@ -1012,7 +1054,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                     <header>
                       <div>
                         <p className="faixa-etiqueta"><Raio />Oferta por tempo limitado</p>
-                        <h2 id="titulo-relampago">Promoção relâmpago</h2>
+                        <h2 id="titulo-relampago">Promoção</h2>
                         <p>Preço especial para as primeiras reservas. Quando as vagas acabam, o valor volta ao normal.</p>
                       </div>
                       <span className="faixa-contagem">
@@ -1279,7 +1321,7 @@ export default function PainelCliente({ comCookie, googleId, nonce }: { comCooki
                     </dl>
                     <p className="resumo-total"><span>Total</span><strong>{reais(precoFinal(servicoAtual))}</strong></p>
                     {relampago(servicoAtual) && (
-                      <small className="aviso-relampago">O preço promocional é garantido apenas se ainda houver vaga no momento da confirmação.</small>
+                      <small className="aviso-relampago">O preço promocional é garantido apenas se ainda houver vaga e a promoção não tiver terminado no momento da confirmação.</small>
                     )}
                     <button className="botao primario largo" disabled={!veiculo || !data || !hora || agendando} aria-busy={agendando} onClick={agendar}>
                       {agendando ? "Confirmando…" : "Confirmar agendamento"}

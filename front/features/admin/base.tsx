@@ -18,10 +18,27 @@ export type Reserva = {
   acoes?: { confirmar: boolean; cancelar: boolean; etapas: Reserva["lavagemStatus"][] };
   lavagemStatus: "aguardando" | "proximo" | "em_andamento" | "concluida";
   email?: string;
+  telefone?: string;
   modelo?: string;
   placa?: string;
   cor?: string;
 };
+// "85999991234" -> "(85) 99999-1234"; outros textos (e-mail) passam iguais.
+export function contato(valor: string) {
+  const d = valor.replace(/\D/g, "");
+  if (!/^\d{10,11}$/.test(valor)) return valor;
+  return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+}
+// Máscara enquanto digita: (85) 99999-1234.
+export function mascaraTelefone(valor: string) {
+  let d = valor.replace(/\D/g, "");
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2); // colou com +55
+  d = d.slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  const meio = d.length === 11 ? 7 : 6;
+  return `(${d.slice(0, 2)}) ${d.slice(2, meio)}-${d.slice(meio)}`;
+}
 export type Periodo = { diaSemana: number; abre: string; fecha: string };
 export type Config = {
   toleranciaMinutos: number;

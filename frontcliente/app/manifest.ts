@@ -8,7 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Agende sua lavagem e acompanhe cada etapa.",
     lang: "pt-BR",
     dir: "ltr",
-    start_url: "/",
+    // ?app=1 avisa a página que foi aberta pelo ícone instalado.
+    start_url: "/?app=1",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

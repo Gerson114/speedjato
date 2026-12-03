@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { acompanhar } from "../acompanhar";
-import { Icone, mensagem, reais, type Requisitar } from "./base";
+import { Icone, contato, mensagem, reais, type Requisitar } from "./base";
 
 type Cancelamento = {
   id: number;
@@ -79,7 +79,7 @@ export function Cancelados({ requisitar }: { requisitar: Requisitar }) {
           <ul>
             {dados.clientes.map((c) => (
               <li key={c.email}>
-                <div><strong>{c.cliente}</strong><span>{c.email}</span></div>
+                <div><strong>{c.cliente}</strong><span>{contato(c.email)}</span></div>
                 <b>{c.quantidade} {c.quantidade === 1 ? "cancelamento" : "cancelamentos"}</b>
               </li>
             ))}
@@ -114,7 +114,7 @@ export function Cancelados({ requisitar }: { requisitar: Requisitar }) {
               <tbody>
                 {lista.map((c) => (
                   <tr key={c.id}>
-                    <td data-rotulo="Cliente"><strong>{c.cliente}</strong><br /><small className="suave-admin">{c.email}</small></td>
+                    <td data-rotulo="Cliente"><strong>{c.cliente}</strong><br /><small className="suave-admin">{contato(c.email)}</small></td>
                     <td className="horario" data-rotulo="Horário">{dataBr(c.data)}<br /><small className="suave-admin">{c.inicio}–{c.fim}</small></td>
                     <td data-rotulo="Serviço">{c.servico} · {reais(c.precoCentavos)}<br /><small className="suave-admin">{c.veiculo}{c.placa ? ` · ${c.placa}` : ""}</small></td>
                     <td data-rotulo="Cancelou">

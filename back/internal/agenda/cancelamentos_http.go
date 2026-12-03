@@ -82,7 +82,7 @@ func (a api) cancelamentos(c *gin.Context) {
 	// Cancelamentos antigos não têm data registrada; usa-se o dia da reserva.
 	const quando = "COALESCE(a.cancelado_em, a.dia::timestamptz)"
 	filtro := " WHERE a.status='cancelado' AND " + quando + " >= now() - make_interval(days => $1) AND ($2 = 'todos' OR a.cancelado_por = $2)"
-	rows, err := a.db.QueryContext(ctx, `SELECT a.id,u.username,u.email,a.nome_servico,to_char(a.dia,'YYYY-MM-DD'),a.inicio,a.fim,
+	rows, err := a.db.QueryContext(ctx, `SELECT a.id,u.username,CASE WHEN u.email LIKE '%@balcao.invalid' THEN COALESCE(u.telefone,'') ELSE u.email END,a.nome_servico,to_char(a.dia,'YYYY-MM-DD'),a.inicio,a.fim,
  COALESCE(NULLIF(v.modelo,''),a.veiculo),COALESCE(v.placa,''),a.preco_centavos,COALESCE(a.cancelado_por,'admin'),a.cancelado_em,a.motivo_cancelamento
  FROM agendamentos a JOIN usuarios u ON u.id=a.cliente_id LEFT JOIN veiculos v ON v.id=a.veiculo_id`+filtro+
 		" ORDER BY "+quando+" DESC, a.id DESC LIMIT 200", dias, quem)
@@ -112,7 +112,7 @@ func (a api) cancelamentos(c *gin.Context) {
 		return
 	}
 	clientes := []clienteCancelador{}
-	rows, err = a.db.QueryContext(ctx, `SELECT u.username,u.email,COUNT(*) FROM agendamentos a JOIN usuarios u ON u.id=a.cliente_id`+filtro+
+	rows, err = a.db.QueryContext(ctx, `SELECT u.username,CASE WHEN u.email LIKE '%@balcao.invalid' THEN COALESCE(u.telefone,'') ELSE u.email END,COUNT(*) FROM agendamentos a JOIN usuarios u ON u.id=a.cliente_id`+filtro+
 		" AND a.cancelado_por='cliente' GROUP BY u.id,u.username,u.email ORDER BY COUNT(*) DESC,u.username LIMIT 10", dias, quem)
 	if err != nil {
 		falha(c, err)

@@ -126,8 +126,10 @@ func (a api) salvarConfiguracao(c *gin.Context) {
 const consultaServicos = `SELECT s.id,s.nome,s.duracao,s.preco_centavos,s.tipo_veiculo,s.preco_promocional_centavos,s.descricao,s.itens,
  COALESCE((SELECT json_agg(json_build_object('id',p.id,'nome',p.nome) ORDER BY p.nome,p.id) FROM servico_produtos sp JOIN estoque_produtos p ON p.id=sp.produto_id WHERE sp.servico_id=s.id),'[]'::json),
  (SELECT json_build_object('id',pr.id,'precoCentavos',pr.preco_centavos,'vagas',pr.vagas,
-   'usadas',(SELECT count(*) FROM agendamentos ag WHERE ag.promocao_relampago_id=pr.id AND ag.status <> 'cancelado'))
-   FROM promocoes_relampago pr WHERE pr.servico_id=s.id AND pr.ativa)
+   'usadas',(SELECT count(*) FROM agendamentos ag WHERE ag.promocao_relampago_id=pr.id AND ag.status <> 'cancelado'),
+   'terminaEm',pr.termina_em)
+   FROM promocoes_relampago pr WHERE pr.servico_id=s.id AND pr.ativa AND pr.inicia_em <= now() AND (pr.termina_em IS NULL OR pr.termina_em > now())
+   ORDER BY pr.inicia_em DESC, pr.id DESC LIMIT 1)
  FROM agenda_servicos s`
 
 func lerServicoDoCatalogo(row interface{ Scan(...any) error }) (Servico, error) {

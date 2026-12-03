@@ -11,7 +11,6 @@ import (
 	"lava/internal/registro/auth"
 	"lava/internal/service"
 	"net/http"
-	"net/mail"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +99,7 @@ func (a api) listar(c *gin.Context, filtro string, valores ...any) {
 		valores = append(valores, 51, (pagina-1)*50)
 		filtro += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(valores)-1, len(valores))
 	}
-	rows, err := a.db.QueryContext(c.Request.Context(), `SELECT a.id,a.servico_id,a.nome_servico,to_char(a.dia,'YYYY-MM-DD'),a.inicio,a.fim,u.username,u.email,a.veiculo,a.preco_centavos,a.status,a.lavagem_status,a.chegou,
+	rows, err := a.db.QueryContext(c.Request.Context(), `SELECT a.id,a.servico_id,a.nome_servico,to_char(a.dia,'YYYY-MM-DD'),a.inicio,a.fim,u.username,u.email,COALESCE(u.telefone,''),a.veiculo,a.preco_centavos,a.status,a.lavagem_status,a.chegou,
 		COALESCE(v.modelo,''),COALESCE(v.placa,''),COALESCE(v.cor,''),COALESCE(a.cancelado_por,''),a.motivo_cancelamento
 		FROM agendamentos a JOIN usuarios u ON u.id=a.cliente_id LEFT JOIN veiculos v ON v.id=a.veiculo_id `+filtro, valores...)
 	if err != nil {
@@ -113,9 +112,12 @@ func (a api) listar(c *gin.Context, filtro string, valores ...any) {
 		var r Reserva
 		var inicio, fim int
 		var email, modelo, placa, cor string
-		if err := rows.Scan(&r.ID, &r.ServicoID, &r.Servico, &r.Data, &inicio, &fim, &r.Cliente, &email, &r.Veiculo, &r.PrecoCentavos, &r.Status, &r.LavagemStatus, &r.Chegou, &modelo, &placa, &cor, &r.CanceladoPor, &r.MotivoCancelamento); err != nil {
+		if err := rows.Scan(&r.ID, &r.ServicoID, &r.Servico, &r.Data, &inicio, &fim, &r.Cliente, &email, &r.Telefone, &r.Veiculo, &r.PrecoCentavos, &r.Status, &r.LavagemStatus, &r.Chegou, &modelo, &placa, &cor, &r.CanceladoPor, &r.MotivoCancelamento); err != nil {
 			falha(c, err)
 			return
+		}
+		if strings.HasSuffix(email, dominioBalcao) {
+			email = "" // e-mail interno do cliente de balcão, não é contato real
 		}
 		r.Email, r.Modelo, r.Placa, r.Cor = email, modelo, placa, cor
 		r.Inicio, r.Fim = relogio(inicio), relogio(fim)
@@ -214,10 +216,33 @@ func (a api) agendar(c *gin.Context) {
 	c.JSON(http.StatusOK, apresentarReserva(reserva))
 }
 
+// dominioBalcao marca o e-mail interno dos clientes cadastrados no balcão.
+const dominioBalcao = "@balcao.invalid"
+
+func emailBalcao(telefone string) string { return "tel-" + telefone + dominioBalcao }
+
+// normalizarTelefone deixa só os dígitos com DDD (10 ou 11), sem o +55.
+func normalizarTelefone(bruto string) (string, bool) {
+	var b strings.Builder
+	for _, r := range bruto {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	d := b.String()
+	if (len(d) == 12 || len(d) == 13) && strings.HasPrefix(d, "55") {
+		d = d[2:]
+	}
+	if len(d) == 11 && d[2] != '9' {
+		return "", false
+	}
+	return d, (len(d) == 10 || len(d) == 11) && d[0] != '0'
+}
+
 func (a api) agendarBalcao(c *gin.Context) {
 	var p struct {
 		Nome      string `json:"nome"`
-		Email     string `json:"email"`
+		Telefone  string `json:"telefone"`
 		Modelo    string `json:"modelo"`
 		Placa     string `json:"placa"`
 		Cor       string `json:"cor"`
@@ -230,13 +255,16 @@ func (a api) agendarBalcao(c *gin.Context) {
 		return
 	}
 	p.Nome = strings.TrimSpace(p.Nome)
-	p.Email = strings.ToLower(strings.TrimSpace(p.Email))
+	telefone, telefoneOk := normalizarTelefone(p.Telefone)
 	p.Modelo = strings.TrimSpace(p.Modelo)
 	p.Placa = strings.ToUpper(strings.TrimSpace(p.Placa))
 	p.Cor = strings.TrimSpace(p.Cor)
-	endereco, errEmail := mail.ParseAddress(p.Email)
-	if errEmail != nil || endereco.Address != p.Email || len(p.Cor) > 40 || p.Nome == "" || p.Email == "" || p.Modelo == "" || p.Placa == "" || p.ServicoID < 1 || len(p.Nome) > 120 || len(p.Email) > 254 || len(p.Modelo) > 100 || len(p.Placa) > 20 {
-		c.JSON(400, gin.H{"error": "Preencha cliente, e-mail, veículo e placa"})
+	if !telefoneOk {
+		c.JSON(400, gin.H{"error": "Informe o telefone com DDD, ex. (85) 99999-9999"})
+		return
+	}
+	if len(p.Cor) > 40 || p.Nome == "" || p.Modelo == "" || p.Placa == "" || p.ServicoID < 1 || len(p.Nome) > 120 || len(p.Modelo) > 100 || len(p.Placa) > 20 {
+		c.JSON(400, gin.H{"error": "Preencha cliente, telefone, veículo e placa"})
 		return
 	}
 	dia, ok := a.data(p.Data)
@@ -259,7 +287,7 @@ func (a api) agendarBalcao(c *gin.Context) {
 	var cliente int
 	var papel string
 	var liberado bool
-	err = tx.QueryRowContext(ctx, "SELECT id, role, liberado FROM usuarios WHERE lower(email)=lower($1) FOR SHARE", p.Email).Scan(&cliente, &papel, &liberado)
+	err = tx.QueryRowContext(ctx, "SELECT id, role, liberado FROM usuarios WHERE telefone=$1 FOR SHARE", telefone).Scan(&cliente, &papel, &liberado)
 	if err == nil && (papel != "user" || !liberado) {
 		c.JSON(403, gin.H{"error": "Esta conta não pode receber agendamentos"})
 		return
@@ -275,7 +303,13 @@ func (a api) agendarBalcao(c *gin.Context) {
 			falha(c, e)
 			return
 		}
-		err = tx.QueryRowContext(ctx, "INSERT INTO usuarios(username,email,password,role,liberado) VALUES($1,$2,$3,'user',true) RETURNING id", p.Nome, p.Email, string(hash)).Scan(&cliente)
+		// Cliente de balcão não entra pelo app: o e-mail é interno (domínio
+		// .invalid nunca recebe mensagens) e a senha é aleatória. Dois cadastros
+		// do mesmo telefone ao mesmo tempo caem no mesmo cliente.
+		err = tx.QueryRowContext(ctx, `INSERT INTO usuarios(username,email,password,role,liberado,telefone)
+			VALUES($1,$2,$3,'user',true,$4)
+			ON CONFLICT (telefone) WHERE telefone IS NOT NULL DO UPDATE SET telefone=EXCLUDED.telefone
+			RETURNING id`, p.Nome, emailBalcao(telefone), string(hash), telefone).Scan(&cliente)
 	}
 	if err != nil {
 		falha(c, err)

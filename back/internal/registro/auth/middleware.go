@@ -137,7 +137,41 @@ func Middleware(db *sql.DB) gin.HandlerFunc {
 		c.Set(ContextEmail, email)
 		c.Set(ContextRole, role)
 		c.Set(ContextAbas, abas)
+		renovarSessao(c, claims)
 
 		c.Next()
 	}
+}
+
+// intervaloRenovacao é de quanto em quanto tempo uma sessão "manter conectado"
+// em uso ganha validade nova.
+const intervaloRenovacao = 12 * time.Hour
+
+// renovarSessao estende a sessão "manter conectado" do painel do cliente
+// enquanto ela é usada: quem abre o app pelo menos uma vez a cada 30 dias não
+// precisa entrar de novo. Sessões curtas (sem "manter conectado") e tokens
+// enviados no header Authorization não são renovados. O token novo carrega a
+// mesma versão de sessão, então "sair de todos os aparelhos" continua valendo.
+func renovarSessao(c *gin.Context, claims *Claims) {
+	if c.GetHeader("Authorization") != "" || strings.HasPrefix(c.Request.URL.Path, "/admin") {
+		return
+	}
+	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+		return
+	}
+	emitido, expira := claims.IssuedAt.Time, claims.ExpiresAt.Time
+	if expira.Sub(emitido) <= tokenDuration || time.Since(emitido) < intervaloRenovacao {
+		return
+	}
+	expiraEm := time.Now().UTC().Truncate(time.Second).Add(rememberedTokenDuration)
+	token, err := GerarToken(claims.UserID, claims.Email, claims.Role, claims.SessaoVersao, expiraEm)
+	if err != nil {
+		slog.Error("falha ao renovar sessão", "err", err)
+		return
+	}
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: CookieToken, Value: token, Path: "/",
+		MaxAge: int(rememberedTokenDuration.Seconds()), Expires: expiraEm,
+		HttpOnly: true, Secure: cookieSecure(), SameSite: http.SameSiteStrictMode,
+	})
 }

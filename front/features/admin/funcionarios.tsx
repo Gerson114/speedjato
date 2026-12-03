@@ -13,7 +13,7 @@ export const abasLiberaveis: { id: AbaPainel; rotulo: string }[] = [
   { id: "servicos", rotulo: "Serviços" },
   { id: "config", rotulo: "Funcionamento" },
   { id: "estoque", rotulo: "Estoque" },
-  { id: "promocoes", rotulo: "Promoção relâmpago" },
+  { id: "promocoes", rotulo: "Promoção" },
 ];
 
 type Funcionario = { id: number; nome: string; email: string; abas: AbaPainel[]; ativo: boolean };

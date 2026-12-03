@@ -37,6 +37,8 @@ type Relampago struct {
 	PrecoCentavos int64 `json:"precoCentavos"`
 	Vagas         int   `json:"vagas"`
 	Usadas        int   `json:"usadas"`
+	// TerminaEm é quando a promoção expira; nulo = até acabarem as vagas.
+	TerminaEm *time.Time `json:"terminaEm"`
 }
 
 // PrecoCobrado retorna o preço promocional, se houver, ou o preço normal.
@@ -61,6 +63,7 @@ type Reserva struct {
 	Status        string `json:"status"`
 	LavagemStatus string `json:"lavagemStatus"`
 	Email         string `json:"email,omitempty"`
+	Telefone      string `json:"telefone,omitempty"`
 	Modelo        string `json:"modelo,omitempty"`
 	Placa         string `json:"placa,omitempty"`
 	Cor           string `json:"cor,omitempty"`
@@ -256,7 +259,7 @@ func (a api) finalizarReserva(ctx context.Context, tx *sql.Tx, cliente, servicoI
 	}
 	aviso := "Recebemos seu pedido de agendamento para " + data + " às " + hora + ". Ele aguarda confirmação do lava-jato."
 	if r.Relampago {
-		aviso += " Você garantiu a promoção relâmpago!"
+		aviso += " Você garantiu a promoção!"
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO avisos_cliente(cliente_id,agendamento_id,tipo,mensagem) VALUES($1,$2,'agendamento_recebido',$3) ON CONFLICT DO NOTHING`, cliente, r.ID, aviso)
 	if err != nil {
