@@ -301,18 +301,12 @@ func (a api) registrarChegada(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "Agendamento inválido"})
 		return
 	}
-	result, err := a.db.ExecContext(c.Request.Context(), "UPDATE agendamentos SET chegou=true WHERE id=$1 AND status='confirmado' AND lavagem_status <> 'concluida'", id)
-	if err != nil {
+	if err := (service.Agendamentos{DB: a.db}).RegistrarChegada(c.Request.Context(), id); err != nil {
+		if errors.Is(err, service.ErrIndisponivel) {
+			c.JSON(409, gin.H{"error": "Confirme o agendamento antes de registrar a chegada."})
+			return
+		}
 		falha(c, err)
-		return
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		falha(c, err)
-		return
-	}
-	if n == 0 {
-		c.JSON(409, gin.H{"error": "Confirme o agendamento antes de registrar a chegada."})
 		return
 	}
 	c.JSON(200, gin.H{"chegou": true})

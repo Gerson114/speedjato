@@ -30,7 +30,7 @@ func (s Agendamentos) AtualizarStatus(ctx context.Context, id int, status string
 	return s.atualizar(ctx, id, status, `UPDATE agendamentos SET status=$1,
  cancelado_por=CASE WHEN $1::text='cancelado' THEN 'admin' END,
  cancelado_em=CASE WHEN $1::text='cancelado' THEN now() END
- WHERE id=$2 AND status <> 'cancelado' AND lavagem_status <> 'concluida'`, "agendamento_"+status, aviso)
+ WHERE id=$2 AND status <> 'cancelado' AND lavagem_status <> 'concluida'`, "agendamento_"+status, aviso, status == "cancelado")
 }
 
 // CancelarPeloCliente cancela uma reserva do próprio cliente antes do início
@@ -41,6 +41,9 @@ func (s Agendamentos) CancelarPeloCliente(ctx context.Context, cliente, id int, 
 		return err
 	}
 	defer tx.Rollback()
+	if err := BloquearAgenda(ctx, tx); err != nil {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE agendamentos
  SET status='cancelado', cancelado_por='cliente', cancelado_em=now(), motivo_cancelamento=$3
  WHERE id=$1 AND cliente_id=$2 AND status <> 'cancelado' AND lavagem_status='aguardando' AND NOT chegou
@@ -60,6 +63,10 @@ func (s Agendamentos) CancelarPeloCliente(ctx context.Context, cliente, id int, 
  ON CONFLICT (agendamento_id,tipo) DO NOTHING`, cliente, id); err != nil {
 		return err
 	}
+	// A vaga liberada pode antecipar quem já chegou.
+	if err := AnteciparChegados(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -77,15 +84,69 @@ func (s Agendamentos) AtualizarLavagem(ctx context.Context, id int, etapa string
 	default:
 		return ErrEtapa
 	}
-	return s.atualizar(ctx, id, etapa, "UPDATE agendamentos SET lavagem_status=$1 WHERE id=$2 AND status = 'confirmado' AND chegou = true AND lavagem_status <> 'concluida'", "lavagem_"+etapa, aviso)
+	// Iniciar antes do horário marcado traz a reserva para agora, e concluir
+	// antes do fim previsto corta o fim para a hora real. Nos dois casos o
+	// tempo liberado puxa para mais cedo os carros que já chegaram.
+	consulta := `UPDATE agendamentos a SET lavagem_status=$1,
+ inicio=CASE
+   WHEN a.dia<>t.hoje THEN a.inicio
+   WHEN $1='em_andamento' AND a.inicio>t.agora AND t.agora+(a.fim-a.inicio)<=1440 THEN t.agora
+   WHEN $1='concluida' AND a.inicio>=t.agora AND t.agora>0 THEN GREATEST(t.agora-(a.fim-a.inicio),0)
+   ELSE a.inicio END,
+ fim=CASE
+   WHEN a.dia<>t.hoje THEN a.fim
+   WHEN $1='em_andamento' AND a.inicio>t.agora AND t.agora+(a.fim-a.inicio)<=1440 THEN t.agora+(a.fim-a.inicio)
+   WHEN $1='concluida' AND a.inicio<t.agora THEN LEAST(a.fim,t.agora)
+   WHEN $1='concluida' AND t.agora>0 THEN t.agora
+   ELSE a.fim END
+ FROM (SELECT (now() AT TIME ZONE 'America/Fortaleza')::date AS hoje,
+   EXTRACT(HOUR FROM now() AT TIME ZONE 'America/Fortaleza')::int*60 +
+   EXTRACT(MINUTE FROM now() AT TIME ZONE 'America/Fortaleza')::int AS agora) t
+ WHERE a.id=$2 AND a.status='confirmado' AND a.chegou AND a.lavagem_status<>'concluida'`
+	reorganizar := etapa == "em_andamento" || etapa == "concluida"
+	return s.atualizar(ctx, id, etapa, consulta, "lavagem_"+etapa, aviso, reorganizar)
 }
 
-func (s Agendamentos) atualizar(ctx context.Context, id int, valor, consulta, tipo, aviso string) error {
+// RegistrarChegada marca que o carro chegou e, se o box estiver livre antes do
+// horário dele, já antecipa o atendimento.
+func (s Agendamentos) RegistrarChegada(ctx context.Context, id int) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := BloquearAgenda(ctx, tx); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, "UPDATE agendamentos SET chegou=true WHERE id=$1 AND status='confirmado' AND lavagem_status <> 'concluida'", id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrIndisponivel
+	}
+	if err := AnteciparChegados(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s Agendamentos) atualizar(ctx context.Context, id int, valor, consulta, tipo, aviso string, antecipar ...bool) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	reorganizar := len(antecipar) > 0 && antecipar[0]
+	if reorganizar {
+		if err := BloquearAgenda(ctx, tx); err != nil {
+			return err
+		}
+	}
 	res, err := tx.ExecContext(ctx, consulta, valor, id)
 	if err != nil {
 		var pgErr *pq.Error
@@ -106,6 +167,11 @@ func (s Agendamentos) atualizar(ctx context.Context, id int, valor, consulta, ti
  ON CONFLICT (agendamento_id,tipo) DO NOTHING`, id, tipo, aviso)
 	if err != nil {
 		return err
+	}
+	if reorganizar {
+		if err := AnteciparChegados(ctx, tx); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
